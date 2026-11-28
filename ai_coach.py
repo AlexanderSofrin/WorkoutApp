@@ -822,12 +822,50 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "updated_weight_kg": None
         }
 
-    # 1. Прямая запись накопленной/разобранной тренировки в БЛОКНОТ или ПЛАН без повторной вставки списка!
+    # 1. Прямая запись накопленной/разобранной тренировки в БЛОКНОТ или ПЛАН из последнего лога тренера!
+    extracted_from_chat = []
+    for m_msg in reversed(_CHAT_WINDOWS.get(user.id, [])):
+        if m_msg.get("role") == "assistant":
+            for line in m_msg.get("content", "").splitlines():
+                m_num = re.match(r"^\s*\d+[\.\)]\s+(.+)$", line.strip())
+                if not m_num:
+                    continue
+                raw_line = re.sub(r"\*+", "", m_num.group(1)).strip()
+                parts = re.split(r"\s*[—–-]\s*", raw_line, maxsplit=1)
+                ex_title = re.sub(r"\(.*?\)", "", parts[0]).strip()
+                if len(ex_title) < 3:
+                    continue
+                ex_name = _match_catalog_exercise(ex_title, db)
+                detail = parts[1] if len(parts) > 1 else raw_line
+
+                w_m = re.search(r"(\d+(?:[.,]\d+)?)\s*кг", detail.lower())
+                weight_val = float(w_m.group(1).replace(",", ".")) if w_m else 0.0
+                sr_matches = re.findall(r"(\d+)\s*[xх\*×]\s*(\d+)", detail.lower())
+                if sr_matches:
+                    for s_str, r_str in sr_matches:
+                        extracted_from_chat.append({
+                            "exercise_name": ex_name,
+                            "sets": int(s_str),
+                            "reps": int(r_str),
+                            "weight": weight_val,
+                            "done": True
+                        })
+                else:
+                    extracted_from_chat.append({
+                        "exercise_name": ex_name,
+                        "sets": 3,
+                        "reps": 12,
+                        "weight": weight_val,
+                        "done": True
+                    })
+            if extracted_from_chat:
+                break
+
     pending = _PENDING_PLANS.get(user.id)
     buffered_items = (
-            (pending.get("items") if pending and pending.get("items") else None)
+            (extracted_from_chat if extracted_from_chat else None)
+            or (pending.get("items") if pending and pending.get("items") else None)
             or (draft if draft else None)
-            or (current_plan if current_plan else None)
     )
     is_save_command = (
             not batch_items
@@ -837,10 +875,11 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                     or want_plan
                     or any(p in low_msg for p in
                            ("тренировка выполнена", "запиши её", "занеси её", "запиши эту", "занеси эту",
-                            "закрыли тренировку"))
+                            "закрыли тренировку", "тренировка завершена"))
             )
     )
     if buffered_items and is_save_command:
+
         norm_items = []
         for it in buffered_items:
             ex_n = it.get("exercise_name") or it.get("name") or ""
