@@ -25,7 +25,7 @@ _COMPRESSED_CONTEXT: dict[int, str] = {}
 _PENDING_PLANS: dict[int, dict] = {}
 _ACTIVE_EXERCISES: dict[int, dict] = {}  # {user_id: {"name": str, "weight": float}}
 _WEIGHT_REMINDED_DAY: dict[int, str] = {}
-
+_LAST_LOGGED_SESSION: dict[int, list[dict]] = {}
 MAX_WINDOW_MESSAGES = 8
 
 _GIGACHAT_TOKEN_CACHE: dict[str, object] = {"token": "", "expires_at": 0.0}
@@ -695,9 +695,11 @@ def _has_explicit_record_intent(low_msg: str, user_id: int, check_prev: bool = T
             "занеси в базу", "запиши в базу", "сохрани в базу", "в бд",
             "запиши тренировку", "занеси тренировку", "запиши её", "занеси её",
             "запиши это", "занеси это", "сохрани тренировку", "зафиксируй тренировку",
-            "запиши всю", "занеси всю", "записывай в блокнот"
+            "запиши всю", "занеси всю", "записывай в блокнот",
+            "занеси ещё раз", "запиши ещё раз", "занеси еще раз", "запиши еще раз", "запиши снова", "занеси снова"
         )
     )
+
     if check_prev and not want_plan and not want_notebook:
         prev_msgs = [m["content"].lower() for m in _CHAT_WINDOWS.get(user_id, []) if m.get("role") == "user"]
         if prev_msgs:
@@ -866,7 +868,9 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             (extracted_from_chat if extracted_from_chat else None)
             or (pending.get("items") if pending and pending.get("items") else None)
             or (draft if draft else None)
+            or (_LAST_LOGGED_SESSION.get(user.id) if _LAST_LOGGED_SESSION.get(user.id) else None)
     )
+
     is_save_command = (
             not batch_items
             and not is_prep_phrase
@@ -930,6 +934,8 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 + "\n".join(lines)
                 + "\n\nВсе подходы, веса и расход калорий уже обновились в «Аналитике»."
         )
+        _LAST_LOGGED_SESSION[user.id] = list(norm_items)
+
         return {
             "reply": reply,
             "mode": "workout_logged",

@@ -1102,9 +1102,9 @@ def ask_personal_ai_coach(
                 custom_dt = parsed_d.replace(hour=now_msk.hour, minute=now_msk.minute, second=now_msk.second)
             except ValueError:
                 pass
-        recent_cutoff = now_msk - timedelta(seconds=5)
+        day_start = custom_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+        day_end = day_start + timedelta(days=1)
         for item in result["suggested_plan"]:
-
             ex_name = item["exercise_name"]
             s_val = int(item.get("sets") or 3)
             r_val = int(item.get("reps") or 12)
@@ -1117,7 +1117,8 @@ def ask_personal_ai_coach(
                     Workout.sets == s_val,
                     Workout.reps == r_val,
                     Workout.weight == w_val,
-                    Workout.created_at >= recent_cutoff
+                    Workout.created_at >= day_start,
+                    Workout.created_at < day_end
                 )
                 .first()
             )
