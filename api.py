@@ -298,7 +298,8 @@ def create_workout(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    custom_dt = datetime.utcnow()
+    now_msk = datetime.utcnow() + timedelta(hours=3)
+    custom_dt = now_msk
     if workout.workout_date:
         try:
             parsed_d = datetime.strptime(workout.workout_date.strip(), "%Y-%m-%d")
@@ -306,18 +307,39 @@ def create_workout(
         except ValueError:
             pass
 
+    w_val = float(workout.weight or 0)
+    day_start = custom_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+    day_end = day_start + timedelta(days=1)
+
+    dup = (
+        db.query(Workout)
+        .filter(
+            Workout.user_id == current_user.id,
+            Workout.exercise_name == workout.exercise_name,
+            Workout.sets == workout.sets,
+            Workout.reps == workout.reps,
+            func.abs(func.coalesce(Workout.weight, 0.0) - w_val) < 0.05,
+            Workout.created_at >= day_start,
+            Workout.created_at < day_end
+        )
+        .first()
+    )
+    if dup:
+        return {"status": "already_saved", "workout": dup}
+
     new_workout = Workout(
         user_id=current_user.id,
         exercise_name=workout.exercise_name,
         sets=workout.sets,
         reps=workout.reps,
-        weight=workout.weight,
+        weight=w_val,
         created_at=custom_dt
     )
     db.add(new_workout)
     db.commit()
     db.refresh(new_workout)
     return {"status": "saved", "workout": new_workout}
+
 
 
 @app.delete("/workouts/{workout_id}")
@@ -1116,7 +1138,8 @@ def ask_personal_ai_coach(
                     Workout.exercise_name == ex_name,
                     Workout.sets == s_val,
                     Workout.reps == r_val,
-                    Workout.weight == w_val,
+                    func.abs(func.coalesce(Workout.weight, 0.0) - w_val) < 0.05,
+
                     Workout.created_at >= day_start,
                     Workout.created_at < day_end
                 )
