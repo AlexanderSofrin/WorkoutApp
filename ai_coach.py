@@ -879,18 +879,27 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             )
     )
     if buffered_items and is_save_command:
-
+        seen_keys = set()
         norm_items = []
         for it in buffered_items:
-            ex_n = it.get("exercise_name") or it.get("name") or ""
-            if ex_n:
+            ex_n = (it.get("exercise_name") or it.get("name") or "").strip()
+            s_val = int(it.get("sets") or 3)
+            r_val = int(it.get("reps") or 12)
+            w_val = float(it.get("weight") or 0)
+            key = (ex_n.lower(), s_val, r_val, w_val)
+            if ex_n and key not in seen_keys:
+                seen_keys.add(key)
                 norm_items.append({
                     "exercise_name": ex_n,
-                    "sets": int(it.get("sets") or 3),
-                    "reps": int(it.get("reps") or 12),
-                    "weight": float(it.get("weight") or 0),
+                    "sets": s_val,
+                    "reps": r_val,
+                    "weight": w_val,
                     "done": not want_plan
                 })
+        _PENDING_PLANS.pop(user.id, None)
+        _SESSION_DRAFT.pop(user.id, None)
+        final_date = target_date or (pending.get("target_date") if pending else None)
+
         final_date = target_date or (pending.get("target_date") if pending else None)
         lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
         ton_note = f", общий тоннаж — **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
