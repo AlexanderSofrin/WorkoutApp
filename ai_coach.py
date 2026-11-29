@@ -101,7 +101,7 @@ def _extract_target_date(text: str) -> str | None:
         except ValueError:
             pass
 
-    m_dot = re.search(r"\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b", text)
+    m_dot = re.search(r"(?<![.,\d])\b(\d{1,2})\.(\d{2})(?:\.(\d{2,4}))?\b(?!\s*кг)", text.lower())
     if m_dot:
         day, month = int(m_dot.group(1)), int(m_dot.group(2))
         if 1 <= day <= 31 and 1 <= month <= 12:
