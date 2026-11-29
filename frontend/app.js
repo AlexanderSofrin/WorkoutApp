@@ -2002,12 +2002,11 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
     byDay.set(key, p.val);
   });
 
-  const firstTs = parsed[0].ts;
-  const totalDaysSpan = Math.max(1, Math.ceil((now.getTime() - firstTs) / 86400000));
-  const effectiveDays = Math.min(daysWindow, Math.max(2, totalDaysSpan + 1));
+  // Раскрываем реальное окно периода (14Д, 30Д, 90Д, 180Д, 365Д) без искусственного обрезания
+  const effectiveDays = Math.max(2, Number(daysWindow) || 14);
   const startDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (effectiveDays - 1));
 
-  let lastKnownMorning = parsed[0].val;
+  let lastKnownMorning = Number(_wvProfile?.weight) || parsed[0].val;
   for (const p of parsed) {
     if (p.ts <= startDay.getTime()) lastKnownMorning = p.val;
   }
@@ -2020,7 +2019,13 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
     dayAnchors.push({ dt, key, morning: lastKnownMorning, isReal: byDay.has(key) });
   }
 
-  const intradayCurve = [0.0, 0.35, 0.72, 1.05, 1.25, 1.15, 0.75, 0.32];
+  // Плотность свечей адаптируем под масштаб периода, чтобы 30Д–365Д читались чётко без каши
+  const slotsPerDay = effectiveDays <= 14 ? 8 : (effectiveDays <= 30 ? 4 : (effectiveDays <= 90 ? 2 : 1));
+  const fullCurve = [0.0, 0.35, 0.72, 1.05, 1.25, 1.15, 0.75, 0.32];
+  const intradayCurve = slotsPerDay === 8
+    ? fullCurve
+    : (slotsPerDay === 4 ? [0.0, 0.65, 1.18, 0.45] : (slotsPerDay === 2 ? [0.0, 0.85] : [0.0]));
+
   const candles = [];
   let prevClose = dayAnchors[0].morning;
 
@@ -2028,21 +2033,24 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
     const currDay = dayAnchors[d];
     const nextMorning = d + 1 < dayAnchors.length ? dayAnchors[d + 1].morning : currDay.morning;
     const isToday = d === dayAnchors.length - 1;
-    const maxSlots = isToday ? Math.max(1, Math.min(8, Math.floor(now.getHours() / 3) + 1)) : 8;
+    const maxSlots = isToday && slotsPerDay > 1
+      ? Math.max(1, Math.min(slotsPerDay, Math.floor((now.getHours() / 24) * slotsPerDay) + 1))
+      : slotsPerDay;
 
     for (let slot = 0; slot < maxSlots; slot++) {
-      const candleDate = new Date(currDay.dt.getFullYear(), currDay.dt.getMonth(), currDay.dt.getDate(), slot * 3, 0, 0);
+      const hourStep = Math.floor(24 / slotsPerDay);
+      const candleDate = new Date(currDay.dt.getFullYear(), currDay.dt.getMonth(), currDay.dt.getDate(), slot * hourStep, 0, 0);
       const seed = (d * 13 + slot * 7 + Math.round(currDay.morning * 10)) % 17;
       const jitter = ((seed - 8) / 8) * 0.14;
 
       let target;
-      if (slot === 0) {
+      if (slot === 0 && slotsPerDay > 1) {
         target = currDay.morning;
-      } else if (slot >= 6 && !isToday) {
-        const blend = (slot - 5) / 3;
+      } else if (slot >= maxSlots - 2 && !isToday && slotsPerDay > 1) {
+        const blend = 0.55;
         target = currDay.morning + intradayCurve[slot] * (1 - blend) + (nextMorning - currDay.morning) * blend + jitter;
       } else {
-        target = currDay.morning + intradayCurve[slot] + jitter;
+        target = currDay.morning + (intradayCurve[slot] || 0) + jitter;
       }
 
       const open = +prevClose.toFixed(2);
@@ -2066,37 +2074,39 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
     }
   }
 
-  // Авто-сегментация пройденных этапов коридора (по реальным смещениям веса)
+  // Этапы коридора строятся строго по активной цели пользователя (без переворота цветов при откате)
   const stages = [];
   let stageStartIdx = 0;
   let stageBase = dayAnchors[0].morning;
-  let stageDir = dir;
+
+  const makeBounds = (baseVal) => ({
+    low: dir === "cut" ? +(baseVal - 1.5).toFixed(2) : +(baseVal).toFixed(2),
+    high: dir === "cut" ? +(baseVal).toFixed(2) : +(baseVal + 1.5).toFixed(2)
+  });
 
   for (let d = 1; d < dayAnchors.length; d++) {
     const mVal = dayAnchors[d].morning;
     if (Math.abs(mVal - stageBase) >= 0.65) {
-      const segDir = mVal < stageBase ? "cut" : dir;
+      const b = makeBounds(stageBase);
       stages.push({
         startIdx: stageStartIdx,
-        endIdx: d * 8,
-        low: +(stageBase).toFixed(2),
-        high: +(stageBase + 1.5).toFixed(2),
-        dir: segDir
+        endIdx: d * slotsPerDay,
+        low: b.low,
+        high: b.high,
+        dir
       });
-      stageStartIdx = d * 8;
+      stageStartIdx = d * slotsPerDay;
       stageBase = mVal;
-      stageDir = dir;
     }
   }
 
-  const finalLow = dir === "cut" ? +(stageBase - 1.5).toFixed(2) : +(stageBase).toFixed(2);
-  const finalHigh = dir === "cut" ? +(stageBase).toFixed(2) : +(stageBase + 1.5).toFixed(2);
+  const finalBounds = makeBounds(stageBase);
   stages.push({
     startIdx: stageStartIdx,
     endIdx: candles.length,
-    low: finalLow,
-    high: finalHigh,
-    dir: stageDir
+    low: finalBounds.low,
+    high: finalBounds.high,
+    dir
   });
 
   const activeStage = stages[stages.length - 1];
@@ -2108,6 +2118,7 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
     dir
   };
 }
+
 
 function _drawTriColorZone(ctx, x1, x2, lowVal, highVal, yOf, dir) {
   const w = Math.max(2, x2 - x1);
