@@ -371,8 +371,8 @@ def _call_gigachat_llm(messages: list[dict]) -> Optional[str]:
     body = json.dumps({
         "model": model_name,
         "messages": messages,
-        "temperature": 0.35,
-        "max_tokens": 450
+        "temperature": 0.4,
+        "max_tokens": 260
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -486,7 +486,6 @@ def _build_user_context(user: User, db: Session, target_date: str | None = None)
         else:
             recovery_note = ""
 
-        today_str = now.strftime("%d.%m.%Y")
         by_day: dict[str, dict[str, list[str]]] = {}
         for w in recent_rows:
             day_key = w.created_at.strftime("%d.%m.%Y") if w.created_at else "без даты"
@@ -495,14 +494,13 @@ def _build_user_context(user: User, db: Session, target_date: str | None = None)
             ex_map.setdefault(w.exercise_name, []).append(f"{w.sets}×{w.reps}({w_txt})")
 
         day_summaries = []
-        for day_key, ex_map in list(by_day.items())[:4]:
+        for idx, (day_key, ex_map) in enumerate(list(by_day.items())[:4]):
             ex_parts = [f"{ex}: {', '.join(sets_list)}" for ex, sets_list in ex_map.items()]
-            tag = f"[СЕГОДНЯШНЯЯ ТРЕНИРОВКА — {day_key}]" if day_key == today_str else f"[АРХИВ (прошлый день) — {day_key}]"
+            tag = f"[КРАЙНЯЯ ТРЕНИРОВКА — {day_key}]" if idx == 0 else f"[АРХИВ — {day_key}]"
             day_summaries.append(f"{tag} " + "; ".join(ex_parts))
         workouts_line = f"История тренировок{recovery_note}:\n" + "\n".join(day_summaries)
     else:
         workouts_line = "История тренировок: записей в базе пока нет."
-
 
     nutri_rows = (
         db.query(DailyNutritionLog)
@@ -511,6 +509,7 @@ def _build_user_context(user: User, db: Session, target_date: str | None = None)
         .limit(5)
         .all()
     )
+
     last_weight_log = next((n for n in nutri_rows if n.weight_kg is not None), None)
     weight_freshness_note = ""
     today_key = now.strftime("%Y-%m-%d")
@@ -1132,17 +1131,15 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
     )
 
     system_prompt = (
-        f"Ты — персональный ИИ-тренер, спортивный физиолог и опытный напарник в Workout Vault. "
-        f"Общаешься с атлетом {first_name} на равных — живо, коротко, по-товарищески и без канцелярской «воды».\n\n"
-        f"ДАННЫЕ АТЛЕТА ИЗ БАЗЫ:\n{db_context}\n{sched_note}{draft_context}{active_note} {compressed_note}\n\n"
-        f"ЖЕЛЕЗНЫЕ ПРАВИЛА ПОВЕДЕНИЯ:\n"
-        f"1. КОРОТКО И ПО ДЕЛУ: отвечай как умный старший напарник в зале (3–6 строк, без учебников про гликоген и без штампов). Начинай с **жирного главного вывода** (1–2 предложения).\n"
-        f"2. НЕ ПОВТОРЯЙ СПИСОК БЕЗ ЗАПРОСА: категорически ЗАПРЕЩЕНО в каждом ответе перепечатывать весь список упражнений из базы или черновика. Выводи нумерованный список ТОЛЬКО если атлет прямо попросил «покажи список» или только что надиктовал новые подходы.\n"
-        f"3. РАЗБОР ТОЛЬКО СЕГОДНЯШНЕЙ СЕССИИ: если атлет спрашивает «как тебе моя тренировка?», разбирай СТРОГО блок [СЕГОДНЯШНЯЯ ТРЕНИРОВКА] с учётом целевой мышечной группы (сплита), возраста ({user.age or 41} лет) и цели набора массы. НЕ смешивай сегодняшнюю сессию с [АРХИВ (прошлый день)].\n"
-        f"4. ДОМАШНИЙ ИНВЕНТАРЬ И БЕРЕЖНЫЙ ПРОТОКОЛ: атлет тренируется дома (гантели, турник, брусья, скамья, резинки — клубных тренажёров и штанги нет). СТРОГО ЗАПРЕЩЕНО советовать становую тягу, приседания со штангой на плечах, жим из-за головы и тренажёры. Береги поясницу, плечи, колени и локти.\n"
-        f"5. ПОНИМАНИЕ УПРАЖНЕНИЙ ПО ОПИСАНИЮ: если атлет описывает движение своими словами («по диагонали к другому плечу» → Перекрёстные сгибания на бицепс к противоположному плечу; «разворачиваешь ладони от себя и опускаешь» → Сгибания Зоттмана; «скручивания книжка» → Скручивания «Книжка»), сразу назови упражнение.\n"
-        f"6. СИНХРОНИЗАЦИЯ ЧЕРНОВИКА: если в этом сообщении атлет добавил или уточнил упражнения текущей тренировки, в самом конце ответа добавь скрытый блок:\n"
-        f"[DRAFT_JSON][{{\"exercise_name\": \"Название\", \"sets\": 3, \"reps\": 12, \"weight\": 15.5}}][/DRAFT_JSON]"
+        f"Ты — персональный ИИ-тренер и опытный напарник атлета {first_name} в Workout Vault. "
+        f"Говори как живой, умный товарищ в зале: прямо, по делу, без занудных лекций, канцеляризмов и робото-штампов.\n\n"
+        f"ДАННЫЕ АТЛЕТА:\n{db_context}\n{sched_note}{draft_context}{active_note} {compressed_note}\n\n"
+        f"ПРАВИЛА ОБЩЕНИЯ:\n"
+        f"1. ЖИВОЙ РАЗГОВОР: отвечай коротко (3–5 предложений). Первую ключевую мысль выдели **жирным шрифтом** (никогда не пиши словосочетания «ЖИРНЫЙ ВЫВОД» или квадратные скобки).\n"
+        f"2. НЕ ПЕРЕПЕЧАТЫВАЙ СПИСОК: не выводи нумерованный список упражнений, если атлет прямо не попросил «покажи список» или только что не надиктовал новые подходы.\n"
+        f"3. РАЗБОР ПОСЛЕДНЕЙ ТРЕНИРОВКИ: если спрашивают «как тебе тренировка / посмотри последнюю тренировку», бери ТОЛЬКО одну крайнюю сессию (если [СЕГОДНЯШНЯЯ ТРЕНИРОВКА] пуста — бери самую свежую дату из [АРХИВ]). Разбери по сути: целевые мышцы, общий объём, нагрузку на связки/локти/поясницу для {user.age or 41} лет и конкретный совет на следующий шаг. Не путай упражнения (памп резинкой — это добивка рук, а не пресс).\n"
+        f"4. ДОМАШНИЙ ЗАЛ И БЕЗОПАСНОСТЬ: у атлета дома только гантели, турник, брусья, скамья и резинки. Строго запрещены становая тяга, приседания со штангой, жим из-за головы и клубные тренажёры. Береги поясницу, плечи, колени и локти.\n"
+        f"5. ТОЛЬКО ПРИ ЗАПИСИ ПОДХОДОВ: если в ЭТОМ сообщении атлет диктует упражнения или подходы для добавления в дневник, в самом конце добавь блок [DRAFT_JSON][{{\"exercise_name\": \"Название\", \"sets\": 3, \"reps\": 12, \"weight\": 15.5}}][/DRAFT_JSON]. При вопросах, анализе тренировки или болтовне НИКОГДА не пиши [DRAFT_JSON]."
     )
 
     messages = [{"role": "system", "content": system_prompt}]
@@ -1152,7 +1149,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
 
     llm_raw = _call_gigachat_llm(messages)
     if llm_raw:
-        m_draft = re.search(r"\[DRAFT_JSON\](.*?)\[/DRAFT_JSON\]", llm_raw, flags=re.DOTALL)
+        m_draft = re.search(r"\[DRAFT_JSON\](.*?)(?:\[/DRAFT_JSON\]|$)", llm_raw, flags=re.DOTALL)
         if m_draft:
             try:
                 parsed_d = json.loads(m_draft.group(1).strip())
@@ -1173,7 +1170,8 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                         _PENDING_PLANS[user.id] = {"items": list(clean_d), "target_date": target_date}
             except Exception:
                 pass
-        llm_cleaned = re.sub(r"\[DRAFT_JSON\].*?\[/DRAFT_JSON\]", "", llm_raw, flags=re.DOTALL).strip()
+        llm_cleaned = re.sub(r"\[DRAFT_JSON\].*", "", llm_raw, flags=re.DOTALL).strip()
+        llm_cleaned = re.sub(r"^\[?ЖИРНЫЙ ВЫВОД\]?:?\s*", "", llm_cleaned, flags=re.IGNORECASE).strip()
         reply = _extract_and_store_plan(user.id, llm_cleaned, db, target_date)
         append_session_memory(user.id, "user", clean_msg)
         append_session_memory(user.id, "assistant", reply)
