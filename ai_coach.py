@@ -690,28 +690,46 @@ def _handle_schedule_dialog(user_id: int, message: str, scheduled_plans: Optiona
     return None
 
 
+_NEGATION_MARKERS = (
+    "не надо", "не записывай", "не сохраняй", "не вноси", "не добавляй",
+    "отмена", "отмени", "просто рассуждаем", "просто спрашиваю", "просто обсуждаем", "не пиши"
+)
+
+_DISCUSSION_MARKERS = (
+    "ну вообще", "обычно я", "как думаешь", "как тебе", "стоит ли",
+    "можно ли", "рассуждаем", "обсуждаем", "посоветуй", "подскажи", "почему", "зачем"
+)
+
+
+def _is_negated_or_discussion(low_msg: str) -> bool:
+    return any(p in low_msg for p in _NEGATION_MARKERS) or any(p in low_msg for p in _DISCUSSION_MARKERS)
+
+
 def _has_explicit_record_intent(low_msg: str, user_id: int, check_prev: bool = True) -> tuple[bool, bool]:
+    if _is_negated_or_discussion(low_msg):
+        return False, False
+
     want_plan = any(p in low_msg for p in ("в план", "в тренировочный план", "запланируй", "поставь в план", "добавь в план"))
     want_notebook = any(
         p in low_msg for p in (
             "в блокнот", "в журнал", "в дневник", "в историю", "в календарь", "в базу",
             "занеси в базу", "запиши в базу", "сохрани в базу", "в бд",
-            "запиши тренировку", "занеси тренировку", "запиши её", "занеси её",
+            "запиши тренировку", "занеси тренировку", "запиши мою тренировку", "запиши её", "занеси её",
             "запиши это", "занеси это", "сохрани тренировку", "зафиксируй тренировку",
-            "запиши всю", "занеси всю", "записывай в блокнот",
-            "занеси ещё раз", "запиши ещё раз", "занеси еще раз", "запиши еще раз", "запиши снова", "занеси снова"
+            "запиши всю", "занеси всю", "записывай в блокнот"
         )
     )
 
     if check_prev and not want_plan and not want_notebook:
         prev_msgs = [m["content"].lower() for m in _CHAT_WINDOWS.get(user_id, []) if m.get("role") == "user"]
-        if prev_msgs:
+        if prev_msgs and not _is_negated_or_discussion(prev_msgs[-1]):
             last_user = prev_msgs[-1]
             if any(p in last_user for p in ("в план", "запланируй")):
                 want_plan = True
             elif any(p in last_user for p in ("в блокнот", "в журнал", "в дневник", "в базу", "запиши", "занес", "сохрани")):
                 want_notebook = True
     return want_plan, want_notebook
+
 
 
 def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn=None,
@@ -732,17 +750,23 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
 
 
     want_plan, want_notebook = _has_explicit_record_intent(low_msg, user.id, check_prev=True)
-    if any(p in low_msg for p in ("очисти черновик", "сбрось черновик", "удали черновик", "начни заново", "забудь черновик")):
+    if _is_negated_or_discussion(low_msg) and any(p in low_msg for p in _NEGATION_MARKERS):
+        _SESSION_DRAFT.pop(user.id, None)
+        _PENDING_PLANS.pop(user.id, None)
+
+    if any(p in low_msg for p in
+           ("очисти черновик", "сбрось черновик", "удали черновик", "начни заново", "забудь черновик")):
         _SESSION_DRAFT.pop(user.id, None)
         _PENDING_PLANS.pop(user.id, None)
         _CHAT_WINDOWS[user.id] = []
-        reply = f"Чистый лист, {first_name}! Черновик полностью очищен — диктуй новую тренировку."
+        reply = f"Чистый лист, {first_name}! Черновик полностью очищен — можем просто поболтать или диктуй новую тренировку."
         return {
             "reply": reply, "mode": "chat", "suggested_plan": None,
             "target_date": target_date, "workout_entry": None, "updated_weight_kg": None
         }
 
-    batch_items = parse_batch_workout_log(clean_msg)
+    is_chat_discussion = "?" in clean_msg or _is_negated_or_discussion(low_msg)
+    batch_items = [] if is_chat_discussion else parse_batch_workout_log(clean_msg)
 
     # 0.2. Запрос показать накопленную за диалог тренировку ("выведи всю тренировку / что у нас получилось")
     draft = _SESSION_DRAFT.get(user.id) or []
@@ -1140,6 +1164,11 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         f"3. РАЗБОР ПОСЛЕДНЕЙ ТРЕНИРОВКИ: если спрашивают «как тебе тренировка / посмотри последнюю тренировку», бери ТОЛЬКО одну крайнюю сессию (если [СЕГОДНЯШНЯЯ ТРЕНИРОВКА] пуста — бери самую свежую дату из [АРХИВ]). Разбери по сути: целевые мышцы, общий объём, нагрузку на связки/локти/поясницу для {user.age or 41} лет и конкретный совет на следующий шаг. Не путай упражнения (памп резинкой — это добивка рук, а не пресс).\n"
         f"4. ДОМАШНИЙ ЗАЛ И БЕЗОПАСНОСТЬ: у атлета дома только гантели, турник, брусья, скамья и резинки. Строго запрещены становая тяга, приседания со штангой, жим из-за головы и клубные тренажёры. Береги поясницу, плечи, колени и локти.\n"
         f"5. ТОЛЬКО ПРИ ЗАПИСИ ПОДХОДОВ: если в ЭТОМ сообщении атлет диктует упражнения или подходы для добавления в дневник, в самом конце добавь блок [DRAFT_JSON][{{\"exercise_name\": \"Название\", \"sets\": 3, \"reps\": 12, \"weight\": 15.5}}][/DRAFT_JSON]. При вопросах, анализе тренировки или болтовне НИКОГДА не пиши [DRAFT_JSON]."
+        "ХАРАКТЕР И ПОДАЧА: Общайся с пользователем как живой напарник по залу — коротко, по делу и без штампов вроде «Отличная работа!», «Ты молодец!» или «Анализируя данные...». "
+        "Сразу переходи к сути: оцени тренировку честно через призму его стажа, возраста и реальной активности из профиля "
+        "(новичка поддержи за сам факт старта и регулярность, а опытному атлету с плотным графиком по-мужски отметь реальный рабочий объём, силовую выносливость и дисциплину). "
+        "Критика допустима максимум на 20% — не списком замечаний, а ОДИН точный практичный нюанс на будущее (с учётом защиты суставов и травм из профиля).\n"
+
     )
 
     messages = [{"role": "system", "content": system_prompt}]
