@@ -476,6 +476,14 @@ def _build_user_context(user: User, db: Session, target_date: str | None = None)
         .limit(20)
         .all()
     )
+    month_ago = now.replace(tzinfo=None) - timedelta(days=30)
+    recent_rows = (
+        db.query(Workout)
+        .filter(Workout.user_id == user.id, Workout.created_at >= month_ago)
+        .order_by(Workout.created_at.desc())
+        .limit(80)
+        .all()
+    )
     if recent_rows:
         last_dt = recent_rows[0].created_at
         if last_dt:
@@ -493,14 +501,16 @@ def _build_user_context(user: User, db: Session, target_date: str | None = None)
             w_txt = f"{w.weight}кг" if w.weight else "св.вес"
             ex_map.setdefault(w.exercise_name, []).append(f"{w.sets}×{w.reps}({w_txt})")
 
+        all_dates_list = list(by_day.keys())
+        freq_note = f"За последние 30 дней проведено тренировок: {len(all_dates_list)} (даты: {', '.join(all_dates_list[:7])})."
         day_summaries = []
         for idx, (day_key, ex_map) in enumerate(list(by_day.items())[:4]):
             ex_parts = [f"{ex}: {', '.join(sets_list)}" for ex, sets_list in ex_map.items()]
-            tag = f"[КРАЙНЯЯ ТРЕНИРОВКА — {day_key}]" if idx == 0 else f"[АРХИВ — {day_key}]"
+            tag = f"[КРАЙНЯЯ ТРЕНИРОВКА — {day_key}]" if idx == 0 else f"[ПРЕДЫДУЩАЯ — {day_key}]"
             day_summaries.append(f"{tag} " + "; ".join(ex_parts))
-        workouts_line = f"История тренировок{recovery_note}:\n" + "\n".join(day_summaries)
+        workouts_line = f"{freq_note} История тренировок{recovery_note}:\n" + "\n".join(day_summaries)
     else:
-        workouts_line = "История тренировок: записей в базе пока нет."
+        workouts_line = "История тренировок: за последние 30 дней записей в базе пока нет."
 
     nutri_rows = (
         db.query(DailyNutritionLog)
@@ -1168,6 +1178,10 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         "Сразу переходи к сути: оцени тренировку честно через призму его стажа, возраста и реальной активности из профиля "
         "(новичка поддержи за сам факт старта и регулярность, а опытному атлету с плотным графиком по-мужски отметь реальный рабочий объём, силовую выносливость и дисциплину). "
         "Критика допустима максимум на 20% — не списком замечаний, а ОДИН точный практичный нюанс на будущее (с учётом защиты суставов и травм из профиля).\n"
+        "ВЕДЕНИЕ ПО ХОДУ ТРЕНИРОВКИ: Если пользователь пишет во время сессии (сообщает о подходе или спрашивает в моменте), реагируй как живой напарник у снаряда — "
+        "коротко и с драйвом: оцени рабочий темп, заряди на следующий подход («мощный объём, держи темп — заходи на 3-й подход» или «отлично пробил, добивай 4-й финальный»), а в конце предложи добивку строго под домашний инвентарь (гантели, турник, брусья, резинки).\n"
+        "СТИЛЬ И ТОЧНЫЕ ДАТЫ: Пиши связными короткими абзацами БЕЗ списков «1. 2. 3.», без клубных тренажёров и без выдумок про «две недели назад» — опирайся только на точные даты за 30 дней.\n"
+        "ПРИМЕР ОТВЕТА НА ОЦЕНКУ ТРЕНИРОВКИ: «**Мощная рабочая сессия — отличный объём с учётом твоего возраста, стажа и плотного графика.** Тренировки идут стабильно каждые 2–3 дня, при этом рабочие веса и повторения держатся на уровне продвинутого атлета. Единственный нюанс: при большом объёме нагрузка уходит в связки локтей, поэтому контролируй плавное опускание без рывка в нижней точке.»\n"
 
     )
 
