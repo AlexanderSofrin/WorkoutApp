@@ -781,22 +781,24 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
     normalized_batch_text = re.sub(r"\s+(?=\d+[\.\)]\s*[А-ЯЁA-Z])", "\n", clean_msg)
     batch_items = [] if is_chat_discussion else parse_batch_workout_log(normalized_batch_text)
 
-    # 0.2. Запрос показать накопленную за диалог тренировку ("выведи всю тренировку / что у нас получилось")
+    # 0.2. Запрос показать накопленную за диалог тренировку ("покажи эту тренировку / выведи всю")
     draft = _SESSION_DRAFT.get(user.id) or []
     is_show_draft = (
             draft
             and not batch_items
-            and any(p in low_msg for p in
-                    ("выведи всю", "покажи всю", "что у меня получилось", "что получилось", "итог тренировки",
-                     "весь список"))
+            and any(p in low_msg for p in (
+        "выведи всю", "покажи всю", "покажи эту тренировку", "покажи тренировку",
+        "что у меня получилось", "что получилось", "итог тренировки",
+        "весь список", "что в черновике", "покажи список"
+    ))
     )
     if is_show_draft:
         lines, total_sets, total_tonnage = _format_draft_lines(draft)
         ton_note = f", общий тоннаж — **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
         reply = (
-                f"**Вот вся тренировка, которую мы собрали за сессию ({len(draft)} поз., {total_sets} подх.{ton_note}):**\n\n"
+                f"**Вот твоя тренировка в черновике ({len(draft)} поз., {total_sets} подх.{ton_note}):**\n\n"
                 + "\n".join(lines)
-                + "\n\nЕсли всё верно — скажи **«запиши в блокнот»** (или **«добавь в план»**), а если нужно поменять вес или подходы — просто напиши что поправить!"
+                + "\n\nЕсли всё точно — скажи **«занеси в блокнот»** (или **«добавь в план»**), а если нужно поправить вес или подходы — просто напиши что изменить!"
         )
         append_session_memory(user.id, "user", clean_msg)
         append_session_memory(user.id, "assistant", reply)
@@ -811,15 +813,18 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
 
     # 0.3. Корректировка веса/повторений в живом черновике ("поменяй вес в ... на 17 кг" / "убери последнее")
     if draft and not batch_items and any(
-            w in low_msg for w in ("поменяй", "исправь", "измени", "убери последн", "удали последн")):
+            w in low_msg for w in ("поменяй", "исправь", "измени", "убери последн", "удали последн")
+    ):
         if any(w in low_msg for w in ("убери последн", "удали последн")):
             removed = draft.pop()
             _SESSION_DRAFT[user.id] = draft
             reply = f"Убрал из списка **{removed['exercise_name']}**. Осталось упражнений: {len(draft)}."
             append_session_memory(user.id, "user", clean_msg)
             append_session_memory(user.id, "assistant", reply)
-            return {"reply": reply, "mode": "chat", "suggested_plan": None, "target_date": target_date,
-                    "workout_entry": None, "updated_weight_kg": None}
+            return {
+                "reply": reply, "mode": "chat", "suggested_plan": None, "target_date": target_date,
+                "workout_entry": None, "updated_weight_kg": None
+            }
 
         w_match = re.search(r"(?:на|вес)\s*(\d+(?:[.,]\d+)?)\s*кг", low_msg)
         if w_match:
@@ -836,90 +841,31 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 updated_name = draft[-1]["exercise_name"]
             if updated_name:
                 lines, total_sets, total_tonnage = _format_draft_lines(draft)
-                reply = f"**Обновил вес для «{updated_name}» → {new_w} кг.** Актуальный список:\n\n" + "\n".join(
-                    lines)
+                reply = f"**Обновил вес для «{updated_name}» → {new_w} кг.** Актуальный список:\n\n" + "\n".join(lines)
                 append_session_memory(user.id, "user", clean_msg)
                 append_session_memory(user.id, "assistant", reply)
-                return {"reply": reply, "mode": "chat", "suggested_plan": None, "target_date": target_date,
-                        "workout_entry": None, "updated_weight_kg": None}
+                return {
+                    "reply": reply, "mode": "chat", "suggested_plan": None, "target_date": target_date,
+                    "workout_entry": None, "updated_weight_kg": None
+                }
 
-    # 0.5. Перехват вводных фраз без цифр ("давай начнём тренировку / сейчас скину")
-    has_numbers = bool(re.search(r"\d", clean_msg))
-    is_prep_phrase = False
-    if is_prep_phrase:
-        if want_plan:
-            reply = f"**На связи, {first_name}!** Диктуй или вставляй упражнения — аккуратно добавлю их в твой «План тренировки»."
-        elif want_notebook:
-            reply = f"**Готов, {first_name}!** Кидай или надиктуй список с подходами, повторениями и весом — запишу всё в блокнот и разберу."
-        else:
-            reply = f"**Слушаю тебя, {first_name}!** Рассказывай по ходу тренировки или скидывай весь список — я всё запомню, выстрою в чёткий ряд и запишу в блокнот по твоей команде."
-        append_session_memory(user.id, "user", clean_msg)
-        append_session_memory(user.id, "assistant", reply)
-        return {
-            "reply": reply,
-            "mode": "chat",
-            "suggested_plan": None,
-            "target_date": target_date,
-            "workout_entry": None,
-            "updated_weight_kg": None
-        }
-
-    # 1. Прямая запись накопленной/разобранной тренировки в БЛОКНОТ или ПЛАН из последнего лога тренера!
-    extracted_from_chat = []
-    for m_msg in reversed(_CHAT_WINDOWS.get(user.id, [])):
-        if m_msg.get("role") == "assistant":
-            for line in m_msg.get("content", "").splitlines():
-                m_num = re.match(r"^\s*\d+[\.\)]\s+(.+)$", line.strip())
-                if not m_num:
-                    continue
-                raw_line = re.sub(r"\*+", "", m_num.group(1)).strip()
-                parts = re.split(r"\s*[—–-]\s*", raw_line, maxsplit=1)
-                ex_title = re.sub(r"\(.*?\)", "", parts[0]).strip()
-                if len(ex_title) < 3:
-                    continue
-                ex_name = _match_catalog_exercise(ex_title, db)
-                detail = parts[1] if len(parts) > 1 else raw_line
-
-                w_m = re.search(r"(\d+(?:[.,]\d+)?)\s*кг", detail.lower())
-                weight_val = float(w_m.group(1).replace(",", ".")) if w_m else 0.0
-                sr_matches = re.findall(r"(\d+)\s*[xх\*×]\s*(\d+)", detail.lower())
-                if sr_matches:
-                    for s_str, r_str in sr_matches:
-                        extracted_from_chat.append({
-                            "exercise_name": ex_name,
-                            "sets": int(s_str),
-                            "reps": int(r_str),
-                            "weight": weight_val,
-                            "done": True
-                        })
-                else:
-                    extracted_from_chat.append({
-                        "exercise_name": ex_name,
-                        "sets": 3,
-                        "reps": 12,
-                        "weight": weight_val,
-                        "done": True
-                    })
-            if extracted_from_chat:
-                break
-
+    # 1. Прямая запись накопленной тренировки в БЛОКНОТ или ПЛАН (приоритет свежему _SESSION_DRAFT с точными весами!)
     pending = _PENDING_PLANS.get(user.id)
     buffered_items = (
-            (extracted_from_chat if extracted_from_chat else None)
-            or (pending.get("items") if pending and pending.get("items") else None)
-            or (draft if draft else None)
-            or (_LAST_LOGGED_SESSION.get(user.id) if _LAST_LOGGED_SESSION.get(user.id) else None)
+            (list(draft) if draft else None)
+            or (list(pending.get("items")) if pending and pending.get("items") else None)
+            or (list(_LAST_LOGGED_SESSION.get(user.id)) if _LAST_LOGGED_SESSION.get(user.id) else None)
     )
 
     is_save_command = (
             not batch_items
-            and not is_prep_phrase
             and (
                     want_notebook
                     or want_plan
-                    or any(p in low_msg for p in
-                           ("тренировка выполнена", "запиши её", "занеси её", "запиши эту", "занеси эту",
-                            "закрыли тренировку", "тренировка завершена"))
+                    or any(p in low_msg for p in (
+                "тренировка выполнена", "запиши её", "занеси её", "запиши эту", "занеси эту",
+                "закрыли тренировку", "тренировка завершена"
+            ))
             )
     )
     if buffered_items and is_save_command:
@@ -940,11 +886,10 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                     "weight": w_val,
                     "done": not want_plan
                 })
+        final_date = target_date or (pending.get("target_date") if pending else None)
         _PENDING_PLANS.pop(user.id, None)
         _SESSION_DRAFT.pop(user.id, None)
-        final_date = target_date or (pending.get("target_date") if pending else None)
 
-        final_date = target_date or (pending.get("target_date") if pending else None)
         lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
         ton_note = f", общий тоннаж — **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
 
@@ -953,8 +898,6 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                     f"**Добавил тренировку в «План тренировки» ({len(norm_items)} поз., {total_sets} подх.{ton_note}):**\n\n"
                     + "\n".join(lines)
             )
-            _PENDING_PLANS.pop(user.id, None)
-            _SESSION_DRAFT.pop(user.id, None)
             append_session_memory(user.id, "user", clean_msg)
             append_session_memory(user.id, "assistant", reply)
             return {
@@ -966,16 +909,13 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 "updated_weight_kg": None
             }
 
-        compress_session_memory(user.id,
-                                f"Записана тренировка в блокнот: {len(norm_items)} поз., {total_sets} подх.")
-        _SESSION_DRAFT.pop(user.id, None)
+        compress_session_memory(user.id, f"Записана тренировка в блокнот: {len(norm_items)} поз., {total_sets} подх.")
+        _LAST_LOGGED_SESSION[user.id] = list(norm_items)
         reply = (
                 f"**Готово, {first_name}! Записал всю тренировку ({len(norm_items)} поз., {total_sets} подх.{ton_note}) в блокнот и календарь.**\n\n"
                 + "\n".join(lines)
-                + "\n\nВсе подходы, веса и расход калорий уже обновились в «Аналитике»."
+                + "\n\nВсе подходы, точные веса и расход калорий уже обновились в «Аналитике»."
         )
-        _LAST_LOGGED_SESSION[user.id] = list(norm_items)
-
         return {
             "reply": reply,
             "mode": "workout_logged",
@@ -984,7 +924,8 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "workout_entry": None,
             "updated_weight_kg": None
         }
-    # 1.5. ПАКЕТНЫЙ СПИСОК УПРАЖНЕНИЙ В ТЕКУЩЕМ СООБЩЕНИИ
+
+    # 1.5. ПАКЕТНЫЙ СПИСОК УПРАЖНЕНИЙ В ТЕКУЩЕМ СООБЩЕНИИ (любой скопированный список/текст)
     if batch_items:
         norm_batch = []
         for it in batch_items:
@@ -1006,7 +947,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             reply = (
                     f"**Добавил в «План тренировки» ({len(norm_batch)} поз., {total_sets} подх.{tonnage_note}):**\n\n"
                     + "\n".join(lines)
-                    + "\n\nЕсли захочешь докинуть ещё упражнение в план — просто скажи!"
+                    + "\n\nЕсли захочешь докинуть ещё упражнение — просто напиши!"
             )
             append_session_memory(user.id, "user", clean_msg)
             append_session_memory(user.id, "assistant", reply)
@@ -1023,10 +964,12 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             compress_session_memory(user.id,
                                     f"Пакетно записана тренировка: {len(norm_batch)} упражнений, {total_sets} подходов")
             _SESSION_DRAFT.pop(user.id, None)
+            _PENDING_PLANS.pop(user.id, None)
+            _LAST_LOGGED_SESSION[user.id] = list(norm_batch)
             reply = (
-                    f"**Отличная работа, {first_name}! Записал всю тренировку ({len(norm_batch)} поз., {total_sets} подх.{tonnage_note}) в блокнот и календарь.**\n\n"
+                    f"**Мощная пахота, {first_name}! Записал всю тренировку ({len(norm_batch)} поз., {total_sets} подх.{tonnage_note}) в блокнот и календарь.**\n\n"
                     + "\n".join(lines)
-                    + "\n\nВсе подходы, веса и расход калорий уже сохранены в базе."
+                    + "\n\nВсе подходы, точные веса и расход калорий уже сохранены в базе."
             )
             return {
                 "reply": reply,
@@ -1037,13 +980,12 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 "updated_weight_kg": None
             }
 
-        # Иначе сохраняем в память сессии и выводим аккуратный список с коротким тактичным вопросом
-        _PENDING_PLANS[user.id] = {"items": norm_batch, "target_date": target_date}
+        _PENDING_PLANS[user.id] = {"items": list(norm_batch), "target_date": target_date}
         _SESSION_DRAFT[user.id] = list(norm_batch)
         review_reply = (
-                f"**Отличная работа, {first_name}! Принял и выстроил твою тренировку ({len(norm_batch)} поз., {total_sets} подх.{tonnage_note}):**\n\n"
+                f"**Мощный объём, {first_name}! Принял и выстроил твою тренировку ({len(norm_batch)} поз., {total_sets} подх.{tonnage_note}):**\n\n"
                 + "\n".join(lines)
-                + "\n\nЗаписать её в блокнот, добавить в план или разобрать по мышцам и нагрузке?"
+                + "\n\nДержу её в черновике — скажи **«занеси в блокнот»**, **«добавь в план»** или задай любой вопрос по сессии!"
         )
         append_session_memory(user.id, "user", clean_msg)
         append_session_memory(user.id, "assistant", review_reply)
@@ -1055,6 +997,8 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "workout_entry": None,
             "updated_weight_kg": None
         }
+
+
 
     # 2. Обновление веса тела ("мой вес 67.2")
     new_weight = parse_weight_update(clean_msg)
