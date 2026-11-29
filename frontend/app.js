@@ -2029,16 +2029,22 @@ function renderWeightTerminal() {
 
   if (!canvas.dataset.pinchBound) {
     canvas.dataset.pinchBound = "1";
+    canvas.style.touchAction = "none";
+    if (canvas.parentElement) canvas.parentElement.style.touchAction = "none";
+
     canvas.addEventListener("touchstart", (e) => {
       if (e.touches && e.touches.length === 2) {
+        e.preventDefault();
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         _wtPinchStartDist = Math.hypot(dx, dy);
         _wtPinchStartZoom = _wtZoomY;
       }
-    }, { passive: true });
+    }, { passive: false });
+
     canvas.addEventListener("touchmove", (e) => {
       if (e.touches && e.touches.length === 2 && _wtPinchStartDist > 0) {
+        e.preventDefault();
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         const dist = Math.hypot(dx, dy);
@@ -2046,7 +2052,8 @@ function renderWeightTerminal() {
         _wtZoomY = Math.min(4.5, Math.max(0.65, _wtPinchStartZoom * ratio));
         renderWeightTerminal();
       }
-    }, { passive: true });
+    }, { passive: false });
+
     canvas.addEventListener("dblclick", () => {
       _wtZoomY = 1.0;
       renderWeightTerminal();
@@ -2151,7 +2158,9 @@ function renderWeightTerminal() {
     ctx.stroke();
     ctx.restore();
 
-    ctx.fillStyle = "rgba(16, 185, 129, 0.22)";
+    ctx.fillStyle = "#090e16";
+    ctx.fillRect(padLeft + plotW + 3, targetY - 10, padRight - 5, 20);
+    ctx.fillStyle = "rgba(16, 185, 129, 0.24)";
     ctx.fillRect(padLeft + plotW + 3, targetY - 10, padRight - 5, 20);
     ctx.strokeStyle = "#10b981";
     ctx.lineWidth = 1;
@@ -2238,6 +2247,7 @@ function renderWeightTerminal() {
     ctx.fillText(candles[i].label, cx, height - 8);
   }
 }
+
 
 
 
