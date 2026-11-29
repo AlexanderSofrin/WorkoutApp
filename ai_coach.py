@@ -776,7 +776,8 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         }
 
     is_chat_discussion = "?" in clean_msg or _is_negated_or_discussion(low_msg)
-    batch_items = [] if is_chat_discussion else parse_batch_workout_log(clean_msg)
+    normalized_batch_text = re.sub(r"\s+(?=\d+[\.\)]\s*[А-ЯЁA-Z])", "\n", clean_msg)
+    batch_items = [] if is_chat_discussion else parse_batch_workout_log(normalized_batch_text)
 
     # 0.2. Запрос показать накопленную за диалог тренировку ("выведи всю тренировку / что у нас получилось")
     draft = _SESSION_DRAFT.get(user.id) or []

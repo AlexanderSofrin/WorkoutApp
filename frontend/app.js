@@ -1914,205 +1914,297 @@ function _seededNoise(seed) {
     return x - Math.floor(x);
 }
 
-function _generateMarketCandles(curW, targetW, dir, forecast) {
-    const isGoal = _wtViewMode === "goal";
-    const logs = _getWeightLogSeries();
-    const workoutDays = new Set((allWorkoutsCache || []).map(w => w.created_at ? new Date(w.created_at).toLocaleDateString("sv-SE") : ""));
-    const candles = [];
+let _wtZoomY = 1.0;
+let _wtPinchStartDist = 0;
+let _wtPinchStartZoom = 1.0;
 
-    // 1. Плотная история (минимум 28 свечей в окне, чтобы не было пустых дыр на экране)
-    const totalHistBars = Math.max(28, logs.length);
-    const supportBase = dir === "cut" ? curW - 1.5 : Math.min(curW, 66.0);
-    const bandTop = supportBase + 1.5;
-    let prevPrice = logs.length > 0 ? logs[0].open : (supportBase + 0.8);
+function _generateMarketCandles(sortedWeights, daysWindow = 14) {
+  if (!sortedWeights || !sortedWeights.length) return { candles: [], support: 66.0, resistance: 67.5 };
 
+  const now = new Date();
+  const parsed = sortedWeights
+    .map((w) => {
+      const d = new Date(w.date || w.created_at || now);
+      return { ts: d.getTime(), dateStr: (w.date || "").slice(0, 10), val: Number(w.weight_kg ?? w.weight ?? w.val) };
+    })
+    .filter((p) => !Number.isNaN(p.ts) && Number.isFinite(p.val) && p.val > 25)
+    .sort((a, b) => a.ts - b.ts);
 
-    for (let i = 0; i < totalHistBars; i++) {
-        const daysAgo = totalHistBars - 1 - i;
-        const barDate = new Date(Date.now() - daysAgo * 86400000);
-        const iso = barDate.toLocaleDateString("sv-SE");
-        const realLog = logs.find(l => l.date === iso);
+  if (!parsed.length) return { candles: [], support: 66.0, resistance: 67.5 };
 
-        if (realLog && i === totalHistBars - 1) {
-            const close = Number(curW.toFixed(2));
-            const open = Number(prevPrice.toFixed(2));
-            const high = Number((Math.max(open, close) + 0.12).toFixed(2));
-            const low = Number((Math.min(open, close) - 0.08).toFixed(2));
-            candles.push({ open, high, low, close, isFuture: false, date: barDate, hasTrain: workoutDays.has(iso), vol: 0.85 });
-            prevPrice = close;
-        } else {
-            const r1 = _seededNoise(i + 11);
-            const r2 = _seededNoise(i * 3 + 29);
-            const open = Number(prevPrice.toFixed(2));
-            let step = (r1 - 0.47) * 0.34 + Math.sin(i * 0.41) * 0.09;
-            let close = Number((open + step).toFixed(2));
-            if (close < supportBase) close = Number((supportBase + r2 * 0.22).toFixed(2));
-            if (close > bandTop) close = Number((bandTop - r2 * 0.22).toFixed(2));
-            if (i === totalHistBars - 2) close = Number((curW + (r1 > 0.5 ? 0.18 : -0.15)).toFixed(2));
-            const wickUp = 0.06 + r2 * 0.14;
-            const wickDn = 0.06 + _seededNoise(i * 7 + 5) * 0.14;
-            const high = Number((Math.max(open, close) + wickUp).toFixed(2));
-            const low = Number((Math.max(supportBase - 0.05, Math.min(open, close) - wickDn)).toFixed(2));
-            const vol = Number((0.35 + Math.abs(close - open) * 1.9 + (workoutDays.has(iso) ? 0.4 : r2 * 0.35)).toFixed(2));
-            candles.push({ open, high, low, close, isFuture: false, date: barDate, hasTrain: workoutDays.has(iso), vol });
-            prevPrice = close;
-        }
+  const byDay = new Map();
+  parsed.forEach((p) => {
+    const key = p.dateStr || new Date(p.ts).toISOString().slice(0, 10);
+    byDay.set(key, p.val);
+  });
+
+  const firstTs = parsed[0].ts;
+  const totalDaysSpan = Math.max(1, Math.ceil((now.getTime() - firstTs) / 86400000));
+  const effectiveDays = Math.min(daysWindow, Math.max(2, totalDaysSpan + 1));
+  const startDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (effectiveDays - 1));
+
+  let lastKnownMorning = parsed[0].val;
+  for (const p of parsed) {
+    if (p.ts <= startDay.getTime()) lastKnownMorning = p.val;
+  }
+
+  const dayAnchors = [];
+  for (let d = 0; d < effectiveDays; d++) {
+    const dt = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + d);
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    if (byDay.has(key)) lastKnownMorning = byDay.get(key);
+    dayAnchors.push({ dt, key, morning: lastKnownMorning, isReal: byDay.has(key) });
+  }
+
+  const recentReal = parsed.slice(-3);
+  let anchorBase = recentReal[recentReal.length - 1].val;
+  if (recentReal.length >= 2) {
+    const prev = recentReal[recentReal.length - 2].val;
+    const curr = recentReal[recentReal.length - 1].val;
+    if (Math.abs(curr - prev) <= 0.45) anchorBase = Math.min(prev, curr);
+  }
+  const support = +(anchorBase).toFixed(2);
+  const resistance = +(anchorBase + 1.5).toFixed(2);
+
+  const intradayCurve = [0.0, 0.35, 0.72, 1.05, 1.25, 1.15, 0.75, 0.32];
+  const candles = [];
+  let prevClose = dayAnchors[0].morning;
+
+  for (let d = 0; d < dayAnchors.length; d++) {
+    const currDay = dayAnchors[d];
+    const nextMorning = d + 1 < dayAnchors.length ? dayAnchors[d + 1].morning : currDay.morning;
+    const isToday = d === dayAnchors.length - 1;
+    const maxSlots = isToday ? Math.max(1, Math.min(8, Math.floor(now.getHours() / 3) + 1)) : 8;
+
+    for (let slot = 0; slot < maxSlots; slot++) {
+      const candleDate = new Date(currDay.dt.getFullYear(), currDay.dt.getMonth(), currDay.dt.getDate(), slot * 3, 0, 0);
+      const seed = (d * 13 + slot * 7 + Math.round(currDay.morning * 10)) % 17;
+      const jitter = ((seed - 8) / 8) * 0.14;
+
+      let target;
+      if (slot === 0) {
+        target = currDay.morning;
+      } else if (slot >= 6 && !isToday) {
+        const blend = (slot - 5) / 3;
+        target = currDay.morning + intradayCurve[slot] * (1 - blend) + (nextMorning - currDay.morning) * blend + jitter;
+      } else {
+        target = currDay.morning + intradayCurve[slot] + jitter;
+      }
+
+      const open = +prevClose.toFixed(2);
+      const close = +target.toFixed(2);
+      const wickUp = +(0.06 + (seed % 5) * 0.03).toFixed(2);
+      const wickDown = slot === 0 ? 0.02 : +(0.06 + ((seed + 2) % 5) * 0.03).toFixed(2);
+      const high = +(Math.max(open, close) + wickUp).toFixed(2);
+      const low = +(Math.min(open, close) - wickDown).toFixed(2);
+
+      candles.push({
+        ts: candleDate.getTime(),
+        label: candleDate.toLocaleDateString("ru-RU", { day: "2-digit", month: "short" }),
+        open,
+        high,
+        low,
+        close,
+        volume: Math.max(0.08, +(high - low).toFixed(2)),
+        isMorningAnchor: slot === 0 && currDay.isReal
+      });
+      prevClose = close;
     }
+  }
 
-    // 2. В режиме «Путь до цели» — поэтапные волны с пробоями уровней сопротивления к цели
-    if (isGoal) {
-        const futureBars = 32;
-        let price = curW;
-        const totalDiff = targetW - curW;
-        for (let i = 0; i < futureBars; i++) {
-            const fwdRatio = (i + 1) / futureBars;
-            const barDate = new Date();
-            barDate.setDate(barDate.getDate() + Math.round(fwdRatio * Math.max(30, forecast.days)));
-            const open = Number(price.toFixed(2));
-            const r1 = _seededNoise(i + 101);
-            const r2 = _seededNoise(i * 5 + 73);
-            const stageWave = Math.sin(i * 0.55) * 0.16 + (r1 - 0.42) * 0.22;
-            const trendStep = (totalDiff / futureBars) * (0.85 + r2 * 0.45);
-            const close = Number((open + trendStep + stageWave).toFixed(2));
-            const high = Number((Math.max(open, close) + 0.08 + r2 * 0.12).toFixed(2));
-            const low = Number((Math.min(open, close) - 0.08 - r1 * 0.12).toFixed(2));
-            const vol = Number((0.35 + r2 * 0.65).toFixed(2));
-            candles.push({ open, high, low, close, isFuture: true, date: barDate, hasTrain: false, vol });
-            price = close;
-        }
-    }
-    return candles;
+  return { candles, support, resistance };
 }
+
+
 
 
 function renderWeightTerminal() {
-    const canvas = document.getElementById("weightTerminalCanvas");
-    const wrap = document.getElementById("wtCanvasWrap");
-    if (!canvas || !wrap) return;
-    const ctx = canvas.getContext("2d");
-    const dpr = window.devicePixelRatio || 1;
-    const W = Math.max(320, wrap.clientWidth || window.innerWidth);
-    const H = Math.max(280, wrap.clientHeight || 380);
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    ctx.scale(dpr, dpr);
+  const canvas = document.getElementById("weightChartCanvas") || document.getElementById("weightTerminalCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
 
-    const curW = _getLatestWeightValue();
-    const targetW = parseFloat(_wvProfile.targetWeight) || 70.0;
-    const dir = _wvGoalState.direction || "bulk";
-    const metrics = _computeGoalMetrics(dir, _wvGoalState.intensity || 1);
-    const forecast = _calcPhysiologyForecast(curW, targetW, dir, metrics.kcal, metrics.tdee);
-    const logs = _getWeightLogSeries();
-
-        // Рабочий коридор 1.5 кг (от уровня поддержки 66.0 вверх к 67.5 кг)
-    const bandWidth = 1.5;
-    const support = dir === "cut" ? Number((curW - bandWidth).toFixed(1)) : Number(Math.min(curW, 66.0).toFixed(1));
-    const resistance = Number((support + bandWidth).toFixed(1));
-
-    const prevClose = logs.length >= 2 ? logs[logs.length - 2].close : curW;
-    const isTouchSupport = curW <= support + 0.05;
-    const isBreakoutUp = curW > resistance;
-
-    const badgeEl = document.getElementById("wtBreakoutBadge");
-    if (badgeEl) {
-        if (isTouchSupport) {
-            badgeEl.textContent = `ПОДДЕРЖКА ${support.toFixed(1)} · РАЗВОРОТ ВВЕРХ`;
-            badgeEl.style.background = "rgba(0,255,136,0.18)";
-            badgeEl.style.color = "#00ff88";
-        } else if (isBreakoutUp) {
-            badgeEl.textContent = `ПРОБОЙ ВВЕРХ ⚡`;
-            badgeEl.style.background = "rgba(0,255,136,0.24)";
-            badgeEl.style.color = "#00ff88";
-        } else {
-            badgeEl.textContent = `КОРИДОР ${support.toFixed(1)}–${resistance.toFixed(1)}`;
-            badgeEl.style.background = "rgba(0,255,136,0.14)";
-            badgeEl.style.color = "#00ff88";
-        }
-    }
-    const tickerEl = document.getElementById("wtTickerLine");
-    const deltaKg = (curW - prevClose).toFixed(2);
-    if (tickerEl) tickerEl.textContent = `${curW.toFixed(2)} кг (${deltaKg >= 0 ? "+" : ""}${deltaKg} кг) · Коридор: ${support.toFixed(1)}–${resistance.toFixed(1)} кг`;
-
-    const candles = _generateMarketCandles(curW, targetW, dir, forecast);
-    const allLows = candles.map(c => c.low);
-    const allHighs = candles.map(c => c.high);
-    const minVal = Math.min(...allLows, support - 0.15) - 0.15;
-    const maxVal = _wtViewMode === "goal"
-        ? Math.max(...allHighs, targetW + 0.35) + 0.2
-        : Math.max(...allHighs, resistance + 0.25) + 0.15;
-
-    const padL = 6, padR = 52, padT = 16, padB = 26;
-    const plotW = W - padL - padR;
-    const plotH = H - padT - padB;
-    const volH = Math.round(plotH * 0.18);
-    const priceH = plotH - volH - 6;
-    const toY = v => padT + ((maxVal - v) / Math.max(0.2, maxVal - minVal)) * priceH;
-
-    ctx.fillStyle = "#07090f";
-    ctx.fillRect(0, 0, W, H);
-
-    // Сетка уровней цены справа
-    const gridSteps = 6;
-    ctx.font = "600 10px system-ui, sans-serif";
-    for (let g = 0; g <= gridSteps; g++) {
-        const val = minVal + ((maxVal - minVal) * g) / gridSteps;
-        const y = toY(val);
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(padL, y);
-        ctx.lineTo(W - padR, y);
-        ctx.stroke();
-        ctx.fillStyle = "#64748b";
-        ctx.fillText(val.toFixed(1), W - padR + 6, y + 3);
-    }
-
-    // Широкая световая зона: Зелёный коридор (66.0–67.5 кг)
-    const yRes = toY(resistance), ySup = toY(support);
-    ctx.fillStyle = "rgba(0, 255, 136, 0.09)";
-    ctx.fillRect(padL, yRes, plotW, Math.max(8, ySup - yRes));
-
-    // Целевая зона (70.0 кг) — показываем только во вкладке «Путь до цели», чтобы не съедать высоту в «Этапе»
-    if (_wtViewMode === "goal") {
-        const yTgtTop = toY(targetW + 0.35), yTgtBot = toY(targetW - 0.35);
-        ctx.fillStyle = "rgba(217, 70, 239, 0.09)";
-        ctx.fillRect(padL, yTgtTop, plotW, Math.max(6, yTgtBot - yTgtTop));
-    }
-        const stepX = plotW / candles.length, maxVol = Math.max(...candles.map(c => c.vol), 1), bodyW = Math.max(2.5, Math.min(6.5, stepX * 0.62));
-    const labelEvery = Math.max(7, Math.floor(candles.length / 5));
-    candles.forEach((c, i) => {
-        const x = padL + i * stepX + stepX / 2, isUp = c.close >= c.open, col = isUp ? "#00ff88" : "#d946ef";
-        if (i > 0 && i % labelEvery === 0) {
-            ctx.strokeStyle = "rgba(255,255,255,0.04)"; ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
-            ctx.fillStyle = "#64748b"; ctx.fillText(_wtViewMode === "stage" ? c.date.toLocaleDateString("ru-RU", { day: "2-digit", month: "short" }) : c.date.toLocaleDateString("ru-RU", { month: "short", year: "2-digit" }), x - 16, H - 8);
-        }
-        ctx.save(); if (c.isFuture) ctx.globalAlpha = 0.55;
-        const vh = Math.max(3, (c.vol / maxVol) * volH);
-        ctx.fillStyle = isUp ? "rgba(0,255,136,0.28)" : "rgba(217,70,239,0.28)";
-        ctx.fillRect(x - bodyW / 2, H - padB - vh, bodyW, vh);
-        if (_wtChartType === "candles") {
-            ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(x, toY(c.high)); ctx.lineTo(x, toY(c.low)); ctx.stroke();
-            ctx.fillStyle = col; ctx.fillRect(x - bodyW / 2, toY(Math.max(c.open, c.close)), bodyW, Math.max(2, toY(Math.min(c.open, c.close)) - toY(Math.max(c.open, c.close))));
-        }
-        ctx.restore();
+  if (!canvas.dataset.pinchBound) {
+    canvas.dataset.pinchBound = "1";
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches && e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        _wtPinchStartDist = Math.hypot(dx, dy);
+        _wtPinchStartZoom = _wtZoomY;
+      }
+    }, { passive: true });
+    canvas.addEventListener("touchmove", (e) => {
+      if (e.touches && e.touches.length === 2 && _wtPinchStartDist > 0) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        const ratio = _wtPinchStartDist / Math.max(10, dist);
+        _wtZoomY = Math.min(4.5, Math.max(0.65, _wtPinchStartZoom * ratio));
+        renderWeightTerminal();
+      }
+    }, { passive: true });
+    canvas.addEventListener("dblclick", () => {
+      _wtZoomY = 1.0;
+      renderWeightTerminal();
     });
-    if (_wtChartType === "line") {
-        ctx.strokeStyle = "#00ff88"; ctx.lineWidth = 2; ctx.beginPath();
-        candles.forEach((c, i) => { const x = padL + i * stepX + stepX / 2, y = toY(c.close); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
-        ctx.stroke();
-    }
-    const yCur = toY(curW);
-    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "#00ff88"; ctx.beginPath(); ctx.moveTo(padL, yCur); ctx.lineTo(W - padR, yCur); ctx.stroke(); ctx.restore();
-    ctx.fillStyle = "#00ff88"; ctx.beginPath(); ctx.roundRect(W - padR + 3, yCur - 9, 45, 18, 5); ctx.fill();
-    ctx.fillStyle = "#04100a"; ctx.font = "bold 10px sans-serif"; ctx.fillText(curW.toFixed(1), W - padR + 9, yCur + 3.5);
+  }
 
-    const progEl = document.getElementById("wtEnergyProgressBox");
-    if (progEl) {
-        progEl.innerHTML = forecast.days === 0
-            ? `⚡ <strong style="color:#00ff88;">Целевой вес ${targetW.toFixed(1)} кг достигнут!</strong> Удерживаем форму на <strong>${metrics.kcal} ккал/день</strong>.`
-            : `🎯 <strong style="color:#e879f9;">Путь до ${targetW.toFixed(1)} кг:</strong> ~<strong>${forecast.weeks} нед.</strong> (ориентир <strong>${forecast.etaDate}</strong>, темп ${forecast.weeklyRate > 0 ? "+" : ""}${forecast.weeklyRate} кг/нед.) при соблюдении нормы <strong>${metrics.kcal} ккал/день</strong>.`;
-    }
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const width = Math.max(280, rect.width || 340);
+  const height = Math.max(260, rect.height || 310);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, width, height);
+
+  const weights = typeof _getWeightLogSeries === "function"
+    ? _getWeightLogSeries()
+    : (Array.isArray(window.weightHistory) ? window.weightHistory : []);
+  const daysWindow = Number(typeof _wtDays !== "undefined" ? _wtDays : (window._weightChartDays || 14));
+  const targetKg = Number((typeof _wvProfile !== "undefined" && _wvProfile?.target_weight) || _wvProfile?.target_weight_kg || 70.0);
+
+  if (!weights || !weights.length) {
+    ctx.fillStyle = "#8a94a6";
+    ctx.font = "13px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Запиши первый утренний вес, чтобы открыть терминал", width / 2, height / 2);
+    return;
+  }
+
+  const { candles, support, resistance } = _generateMarketCandles(weights, daysWindow);
+  if (!candles.length) return;
+
+  const padLeft = 10;
+  const padRight = 56;
+  const padTop = 18;
+  const padBottom = 26;
+  const volHeight = 46;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom - volHeight - 10;
+
+  let rawMin = Math.min(...candles.map((c) => c.low), support - 0.25);
+  let rawMax = Math.max(...candles.map((c) => c.high), resistance + 0.25);
+  if (_wtZoomY > 1.35) {
+    rawMin = Math.min(rawMin, targetKg - 0.4);
+    rawMax = Math.max(rawMax, targetKg + 0.4);
+  }
+
+  const mid = (rawMin + rawMax) / 2;
+  const halfSpan = ((rawMax - rawMin) / 2) * _wtZoomY + 0.15;
+  const minVal = mid - halfSpan;
+  const maxVal = mid + halfSpan;
+  const valRange = Math.max(0.4, maxVal - minVal);
+  const yOf = (v) => padTop + ((maxVal - v) / valRange) * plotH;
+
+  const supY = yOf(support);
+  const resY = yOf(resistance);
+  ctx.fillStyle = "rgba(16, 185, 129, 0.08)";
+  ctx.fillRect(padLeft, Math.min(supY, resY), plotW, Math.abs(supY - resY));
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+  ctx.lineWidth = 1;
+  const gridSteps = 5;
+  for (let i = 0; i <= gridSteps; i++) {
+    const val = minVal + (valRange * i) / gridSteps;
+    const y = yOf(val);
+    ctx.beginPath();
+    ctx.moveTo(padLeft, y);
+    ctx.lineTo(padLeft + plotW, y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#8a94a6";
+    ctx.font = "11px Inter, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(val.toFixed(1), padLeft + plotW + 6, y + 4);
+  }
+    const targetY = yOf(targetKg);
+  if (targetY >= padTop - 6 && targetY <= padTop + plotH + 6) {
+    ctx.save();
+    ctx.strokeStyle = "#10b981";
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(padLeft, targetY);
+    ctx.lineTo(padLeft + plotW, targetY);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "rgba(16, 185, 129, 0.22)";
+    ctx.fillRect(padLeft + plotW + 3, targetY - 10, padRight - 5, 20);
+    ctx.strokeStyle = "#10b981";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(padLeft + plotW + 3, targetY - 10, padRight - 5, 20);
+
+    ctx.fillStyle = "#34d399";
+    ctx.font = "bold 10px Inter, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`${targetKg.toFixed(1)}`, padLeft + plotW + 7, targetY + 3);
+
+    ctx.fillStyle = "#34d399";
+    ctx.font = "10px Inter, sans-serif";
+    ctx.fillText(`Цель: ${targetKg.toFixed(1)} кг`, padLeft + 6, Math.max(padTop + 11, targetY - 5));
+  }
+
+  const stepX = plotW / Math.max(1, candles.length);
+  const bodyW = Math.max(2.2, Math.min(8, stepX * 0.62));
+  const maxVol = Math.max(...candles.map((c) => c.volume), 0.2);
+  const volTop = height - padBottom - volHeight;
+
+  candles.forEach((c, idx) => {
+    const cx = padLeft + idx * stepX + stepX / 2;
+    const isBull = c.close >= c.open;
+    const color = isBull ? "#10b981" : "#c084fc";
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx, yOf(c.high));
+    ctx.lineTo(cx, yOf(c.low));
+    ctx.stroke();
+
+    const yOpen = yOf(c.open);
+    const yClose = yOf(c.close);
+    const topBody = Math.min(yOpen, yClose);
+    const hBody = Math.max(2, Math.abs(yClose - yOpen));
+    ctx.fillStyle = color;
+    ctx.fillRect(cx - bodyW / 2, topBody, bodyW, hBody);
+
+    const vH = (c.volume / maxVol) * (volHeight - 6);
+    ctx.fillStyle = isBull ? "rgba(16, 185, 129, 0.35)" : "rgba(192, 132, 252, 0.35)";
+    ctx.fillRect(cx - bodyW / 2, volTop + volHeight - vH, bodyW, vH);
+  });
+
+  const lastCandle = candles[candles.length - 1];
+  const lastY = yOf(lastCandle.close);
+  ctx.save();
+  ctx.strokeStyle = "#10b981";
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(padLeft, lastY);
+  ctx.lineTo(padLeft + plotW, lastY);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = "#10b981";
+  ctx.fillRect(padLeft + plotW + 3, lastY - 9, padRight - 5, 18);
+  ctx.fillStyle = "#04130d";
+  ctx.font = "bold 11px Inter, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText(lastCandle.close.toFixed(1), padLeft + plotW + 7, lastY + 4);
+
+  const labelStep = Math.max(1, Math.floor(candles.length / 4));
+  ctx.fillStyle = "#8a94a6";
+  ctx.font = "11px Inter, sans-serif";
+  ctx.textAlign = "center";
+  for (let i = labelStep; i < candles.length - 2; i += labelStep) {
+    const cx = padLeft + i * stepX + stepX / 2;
+    ctx.fillText(candles[i].label, cx, height - 8);
+  }
 }
+
+
+
 
 
 
