@@ -1925,7 +1925,8 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
   const parsed = sortedWeights
     .map((w) => {
       const d = new Date(w.date || w.created_at || now);
-      return { ts: d.getTime(), dateStr: (w.date || "").slice(0, 10), val: Number(w.weight_kg ?? w.weight ?? w.val) };
+      return { ts: d.getTime(), dateStr: (w.date || "").slice(0, 10), val: Number(w.close ?? w.weight_kg ?? w.weight ?? w.val) };
+
     })
     .filter((p) => !Number.isNaN(p.ts) && Number.isFinite(p.val) && p.val > 25)
     .sort((a, b) => a.ts - b.ts);
