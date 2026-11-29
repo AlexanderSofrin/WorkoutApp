@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0f19">
     <link rel="manifest" href="manifest.json">
     <title>Workout Vault</title>
-    <link rel="stylesheet" href="style.css?v=57">
+    <link rel="stylesheet" href="style.css?v=58">
 </head>
 <body>
 <div class="container">
@@ -377,13 +377,18 @@
             </div>
 
 
-            <div class="grid-main">
-                <div class="card" style="margin-bottom: 0;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                        <h2 style="font-size:18px; color:#fbbf24;">Личные рекорды</h2>
-                        <span class="stat-sub">Топ показателей из базы</span>
+                        <div class="grid-main">
+                <div class="card" style="margin-bottom: 0; padding: 12px 14px;">
+                    <div onclick="const b=document.getElementById('recordsAccBody'), a=document.getElementById('recordsAccArrow'); const open=b.style.display==='none'; b.style.display=open?'block':'none'; a.style.transform=open?'rotate(180deg)':'rotate(0deg)';"
+                         style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+                        <div>
+                            <h2 style="font-size:17px; color:#fbbf24; margin:0;">Личные рекорды</h2>
+                            <span class="stat-sub">Топ показателей из базы</span>
+                        </div>
+                        <span id="recordsAccArrow"
+                              style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:9px; background:rgba(251,191,36,0.14); border:1px solid rgba(251,191,36,0.4); color:#fbbf24; font-size:12px; transition:transform 0.2s;">▼</span>
                     </div>
-                    <div class="table-wrap" style="max-height: 320px; overflow-y: auto;">
+                    <div id="recordsAccBody" class="table-wrap" style="display:none; max-height: 300px; overflow-y: auto; margin-top:10px; border-top:1px solid #1e293b; padding-top:8px;">
                         <table>
                             <thead>
                             <tr>
@@ -401,12 +406,18 @@
                         </table>
                     </div>
                 </div>
-                <div class="card" style="margin-bottom: 0;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                        <h2 style="font-size:18px; color:#38bdf8;">Журнал тренировок</h2>
-                        <span class="stat-sub">Последние 15 записей</span>
+
+                <div class="card" style="margin-bottom: 0; padding: 12px 14px;">
+                    <div onclick="const b=document.getElementById('historyAccBody'), a=document.getElementById('historyAccArrow'); const open=b.style.display==='none'; b.style.display=open?'block':'none'; a.style.transform=open?'rotate(180deg)':'rotate(0deg)';"
+                         style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+                        <div>
+                            <h2 style="font-size:17px; color:#38bdf8; margin:0;">Журнал тренировок</h2>
+                            <span class="stat-sub">Последние 15 записей</span>
+                        </div>
+                        <span id="historyAccArrow"
+                              style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:9px; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.4); color:#38bdf8; font-size:12px; transition:transform 0.2s;">▼</span>
                     </div>
-                    <div class="table-wrap" style="max-height: 320px; overflow-y: auto;">
+                    <div id="historyAccBody" class="table-wrap" style="display:none; max-height: 300px; overflow-y: auto; margin-top:10px; border-top:1px solid #1e293b; padding-top:8px;">
                         <table>
                             <thead>
                             <tr>
@@ -426,6 +437,7 @@
                     </div>
                 </div>
             </div>
+
         </section>
     </main>
 </div>
@@ -739,7 +751,7 @@
     </div>
 </div>
 
-<script src="app.js?v=57"></script>
+<script src="app.js?v=58"></script>
 <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/app/sw.js');

@@ -992,7 +992,7 @@ def claim_legacy_workouts(
     return {"status": "ok", "attached_workouts": moved}
 
 class ChatMessageRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=1000)
+    message: str = Field(min_length=1, max_length=4000)
     current_plan: Optional[list] = None
     scheduled_plans: Optional[dict] = None
 
