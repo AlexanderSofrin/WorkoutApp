@@ -2019,9 +2019,14 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
 
 
 function renderWeightTerminal() {
-  const canvas = document.getElementById("weightChartCanvas") || document.getElementById("weightTerminalCanvas");
+  const modal = document.getElementById("weightTerminalModal");
+  const canvas = document.getElementById("weightChartCanvas")
+    || document.getElementById("weightTerminalCanvas")
+    || document.getElementById("wtChartCanvas")
+    || (modal ? modal.querySelector("canvas") : null);
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
+
 
   if (!canvas.dataset.pinchBound) {
     canvas.dataset.pinchBound = "1";
