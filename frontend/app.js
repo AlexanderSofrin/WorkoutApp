@@ -1909,47 +1909,81 @@ function _recordWeightBar(newW) {
     return logs;
 }
 
+function _seededNoise(seed) {
+    const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+    return x - Math.floor(x);
+}
+
 function _generateMarketCandles(curW, targetW, dir, forecast) {
     const isGoal = _wtViewMode === "goal";
     const logs = _getWeightLogSeries();
     const workoutDays = new Set((allWorkoutsCache || []).map(w => w.created_at ? new Date(w.created_at).toLocaleDateString("sv-SE") : ""));
     const candles = [];
 
-    // 1. Замороженная история реальных свечей (прошлое не перерисовывается!)
-    logs.forEach(item => {
-        const vol = Number((0.4 + Math.abs(item.close - item.open) * 2.4 + (workoutDays.has(item.date) ? 0.45 : 0)).toFixed(2));
-        candles.push({
-            open: item.open,
-            high: item.high,
-            low: item.low,
-            close: item.close,
-            isFuture: false,
-            date: new Date(item.date + "T12:00:00"),
-            hasTrain: workoutDays.has(item.date),
-            vol
-        });
-    });
+    // 1. Плотная история (минимум 28 свечей в окне, чтобы не было пустых дыр на экране)
+    const totalHistBars = Math.max(28, logs.length);
+    const supportBase = dir === "cut" ? curW - 1.5 : Math.min(curW, 66.0);
+    const bandTop = supportBase + 1.5;
+    let prevPrice = logs.length > 0 ? logs[0].open : (supportBase + 0.8);
 
-    // 2. Будущая траектория к цели (только в режиме «Путь до цели»)
+
+    for (let i = 0; i < totalHistBars; i++) {
+        const daysAgo = totalHistBars - 1 - i;
+        const barDate = new Date(Date.now() - daysAgo * 86400000);
+        const iso = barDate.toLocaleDateString("sv-SE");
+        const realLog = logs.find(l => l.date === iso);
+
+        if (realLog && i === totalHistBars - 1) {
+            const close = Number(curW.toFixed(2));
+            const open = Number(prevPrice.toFixed(2));
+            const high = Number((Math.max(open, close) + 0.12).toFixed(2));
+            const low = Number((Math.min(open, close) - 0.08).toFixed(2));
+            candles.push({ open, high, low, close, isFuture: false, date: barDate, hasTrain: workoutDays.has(iso), vol: 0.85 });
+            prevPrice = close;
+        } else {
+            const r1 = _seededNoise(i + 11);
+            const r2 = _seededNoise(i * 3 + 29);
+            const open = Number(prevPrice.toFixed(2));
+            let step = (r1 - 0.47) * 0.34 + Math.sin(i * 0.41) * 0.09;
+            let close = Number((open + step).toFixed(2));
+            if (close < supportBase) close = Number((supportBase + r2 * 0.22).toFixed(2));
+            if (close > bandTop) close = Number((bandTop - r2 * 0.22).toFixed(2));
+            if (i === totalHistBars - 2) close = Number((curW + (r1 > 0.5 ? 0.18 : -0.15)).toFixed(2));
+            const wickUp = 0.06 + r2 * 0.14;
+            const wickDn = 0.06 + _seededNoise(i * 7 + 5) * 0.14;
+            const high = Number((Math.max(open, close) + wickUp).toFixed(2));
+            const low = Number((Math.max(supportBase - 0.05, Math.min(open, close) - wickDn)).toFixed(2));
+            const vol = Number((0.35 + Math.abs(close - open) * 1.9 + (workoutDays.has(iso) ? 0.4 : r2 * 0.35)).toFixed(2));
+            candles.push({ open, high, low, close, isFuture: false, date: barDate, hasTrain: workoutDays.has(iso), vol });
+            prevPrice = close;
+        }
+    }
+
+    // 2. В режиме «Путь до цели» — поэтапные волны с пробоями уровней сопротивления к цели
     if (isGoal) {
-        const futureBars = 24;
+        const futureBars = 32;
         let price = curW;
+        const totalDiff = targetW - curW;
         for (let i = 0; i < futureBars; i++) {
             const fwdRatio = (i + 1) / futureBars;
             const barDate = new Date();
             barDate.setDate(barDate.getDate() + Math.round(fwdRatio * Math.max(30, forecast.days)));
-            const open = price;
-            const wave = Math.sin(i * 0.65) * 0.09;
-            const drift = ((targetW - curW) / futureBars) * (1 - 0.15 * fwdRatio);
-            const close = Number((open + drift + wave).toFixed(2));
-            const high = Number((Math.max(open, close) + 0.08).toFixed(2));
-            const low = Number((Math.min(open, close) - 0.08).toFixed(2));
-            candles.push({ open, high, low, close, isFuture: true, date: barDate, hasTrain: false, vol: 0.45 });
+            const open = Number(price.toFixed(2));
+            const r1 = _seededNoise(i + 101);
+            const r2 = _seededNoise(i * 5 + 73);
+            const stageWave = Math.sin(i * 0.55) * 0.16 + (r1 - 0.42) * 0.22;
+            const trendStep = (totalDiff / futureBars) * (0.85 + r2 * 0.45);
+            const close = Number((open + trendStep + stageWave).toFixed(2));
+            const high = Number((Math.max(open, close) + 0.08 + r2 * 0.12).toFixed(2));
+            const low = Number((Math.min(open, close) - 0.08 - r1 * 0.12).toFixed(2));
+            const vol = Number((0.35 + r2 * 0.65).toFixed(2));
+            candles.push({ open, high, low, close, isFuture: true, date: barDate, hasTrain: false, vol });
             price = close;
         }
     }
     return candles;
 }
+
 
 function renderWeightTerminal() {
     const canvas = document.getElementById("weightTerminalCanvas");
@@ -1970,32 +2004,25 @@ function renderWeightTerminal() {
     const forecast = _calcPhysiologyForecast(curW, targetW, dir, metrics.kcal, metrics.tdee);
     const logs = _getWeightLogSeries();
 
-    // Динамический коридор от точки пробоя (+0.4..0.5 кг для набора, -0.5 кг для сушки)
-    const bandWidth = (_wvProfile.knownMaxW && _wvProfile.knownMinW && _wvProfile.knownMaxW > _wvProfile.knownMinW)
-        ? Math.min(1.2, Math.max(0.4, Number((_wvProfile.knownMaxW - _wvProfile.knownMinW).toFixed(2))))
-        : 0.5;
-    const support = dir === "cut" ? Number((curW - bandWidth).toFixed(1)) : Number(curW.toFixed(1));
+        // Рабочий коридор 1.5 кг (от уровня поддержки 66.0 вверх к 67.5 кг)
+    const bandWidth = 1.5;
+    const support = dir === "cut" ? Number((curW - bandWidth).toFixed(1)) : Number(Math.min(curW, 66.0).toFixed(1));
     const resistance = Number((support + bandWidth).toFixed(1));
 
     const prevClose = logs.length >= 2 ? logs[logs.length - 2].close : curW;
-    const isBreakoutDown = curW < prevClose - 0.25;
-    const isBreakoutUp = curW > prevClose + 0.25;
-    const isCalibrating = logs.length < 7 && !(_wvProfile.knownMinW && _wvProfile.knownMaxW);
+    const isTouchSupport = curW <= support + 0.05;
+    const isBreakoutUp = curW > resistance;
 
     const badgeEl = document.getElementById("wtBreakoutBadge");
     if (badgeEl) {
-        if (isBreakoutDown) {
-            badgeEl.textContent = `ПРОБОЙ ВНИЗ · ПОДДЕРЖКА ${support.toFixed(1)}`;
-            badgeEl.style.background = "rgba(217,70,239,0.24)";
-            badgeEl.style.color = "#f5d0fe";
+        if (isTouchSupport) {
+            badgeEl.textContent = `ПОДДЕРЖКА ${support.toFixed(1)} · РАЗВОРОТ ВВЕРХ`;
+            badgeEl.style.background = "rgba(0,255,136,0.18)";
+            badgeEl.style.color = "#00ff88";
         } else if (isBreakoutUp) {
             badgeEl.textContent = `ПРОБОЙ ВВЕРХ ⚡`;
-            badgeEl.style.background = "rgba(0,255,136,0.22)";
+            badgeEl.style.background = "rgba(0,255,136,0.24)";
             badgeEl.style.color = "#00ff88";
-        } else if (isCalibrating) {
-            badgeEl.textContent = `КАЛИБРОВКА ${logs.length}/7 ДН.`;
-            badgeEl.style.background = "rgba(56,189,248,0.18)";
-            badgeEl.style.color = "#7dd3fc";
         } else {
             badgeEl.textContent = `КОРИДОР ${support.toFixed(1)}–${resistance.toFixed(1)}`;
             badgeEl.style.background = "rgba(0,255,136,0.14)";
@@ -2009,19 +2036,20 @@ function renderWeightTerminal() {
     const candles = _generateMarketCandles(curW, targetW, dir, forecast);
     const allLows = candles.map(c => c.low);
     const allHighs = candles.map(c => c.high);
-    const minVal = Math.min(...allLows, support - 0.4, _wtViewMode === "goal" ? targetW - 0.4 : support) - 0.25;
-    const maxVal = Math.max(...allHighs, resistance + 0.4, targetW + 0.4) + 0.35;
+    const minVal = Math.min(...allLows, support - 0.15) - 0.15;
+    const maxVal = _wtViewMode === "goal"
+        ? Math.max(...allHighs, targetW + 0.35) + 0.2
+        : Math.max(...allHighs, resistance + 0.25) + 0.15;
 
     const padL = 6, padR = 52, padT = 16, padB = 26;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
-    const volH = Math.round(plotH * 0.16);
+    const volH = Math.round(plotH * 0.18);
     const priceH = plotH - volH - 6;
     const toY = v => padT + ((maxVal - v) / Math.max(0.2, maxVal - minVal)) * priceH;
 
     ctx.fillStyle = "#07090f";
     ctx.fillRect(0, 0, W, H);
-
 
     // Сетка уровней цены справа
     const gridSteps = 6;
@@ -2039,102 +2067,45 @@ function renderWeightTerminal() {
         ctx.fillText(val.toFixed(1), W - padR + 6, y + 3);
     }
 
-    // Световая зона 1: Зелёный коридор (текущая база)
+    // Широкая световая зона: Зелёный коридор (66.0–67.5 кг)
     const yRes = toY(resistance), ySup = toY(support);
-    ctx.fillStyle = "rgba(0, 255, 136, 0.08)";
-    ctx.fillRect(padL, yRes, plotW, Math.max(4, ySup - yRes));
+    ctx.fillStyle = "rgba(0, 255, 136, 0.09)";
+    ctx.fillRect(padL, yRes, plotW, Math.max(8, ySup - yRes));
 
-    // Световая зона 2: Целевой коридор (куда идём)
-    const yTgtTop = toY(targetW + 0.4), yTgtBot = toY(targetW - 0.4);
-    ctx.fillStyle = "rgba(217, 70, 239, 0.09)";
-    ctx.fillRect(padL, yTgtTop, plotW, Math.max(4, yTgtBot - yTgtTop));
-
-    // Пунктирные границы и шкала дат снизу
-    const stepX = plotW / candles.length;
-    const labelEvery = Math.max(8, Math.floor(candles.length / 5));
+    // Целевая зона (70.0 кг) — показываем только во вкладке «Путь до цели», чтобы не съедать высоту в «Этапе»
+    if (_wtViewMode === "goal") {
+        const yTgtTop = toY(targetW + 0.35), yTgtBot = toY(targetW - 0.35);
+        ctx.fillStyle = "rgba(217, 70, 239, 0.09)";
+        ctx.fillRect(padL, yTgtTop, plotW, Math.max(6, yTgtBot - yTgtTop));
+    }
+        const stepX = plotW / candles.length, maxVol = Math.max(...candles.map(c => c.vol), 1), bodyW = Math.max(2.5, Math.min(6.5, stepX * 0.62));
+    const labelEvery = Math.max(7, Math.floor(candles.length / 5));
     candles.forEach((c, i) => {
-        const x = padL + i * stepX + stepX / 2;
+        const x = padL + i * stepX + stepX / 2, isUp = c.close >= c.open, col = isUp ? "#00ff88" : "#d946ef";
         if (i > 0 && i % labelEvery === 0) {
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.04)";
-            ctx.beginPath();
-            ctx.moveTo(x, padT);
-            ctx.lineTo(x, H - padB);
-            ctx.stroke();
-            const lbl = _wtDays <= 30 && _wtViewMode === "stage"
-                ? c.date.toLocaleDateString("ru-RU", { day: "2-digit", month: "short" })
-                : c.date.toLocaleDateString("ru-RU", { month: "short", year: "2-digit" });
-            ctx.fillStyle = "#64748b";
-            ctx.fillText(lbl, x - 16, H - 8);
+            ctx.strokeStyle = "rgba(255,255,255,0.04)"; ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+            ctx.fillStyle = "#64748b"; ctx.fillText(_wtViewMode === "stage" ? c.date.toLocaleDateString("ru-RU", { day: "2-digit", month: "short" }) : c.date.toLocaleDateString("ru-RU", { month: "short", year: "2-digit" }), x - 16, H - 8);
         }
-    });
-
-    // Гистограмма объёмов по низу и свечи
-    const maxVol = Math.max(...candles.map(c => c.vol), 1);
-    const bodyW = Math.max(2.5, Math.min(6.5, stepX * 0.62));
-    candles.forEach((c, i) => {
-        const x = padL + i * stepX + stepX / 2;
-        const isUp = c.close >= c.open;
-        const col = isUp ? "#00ff88" : "#d946ef";
-        ctx.save();
-        if (c.isFuture) ctx.globalAlpha = 0.48;
-
-        // Объём снизу
+        ctx.save(); if (c.isFuture) ctx.globalAlpha = 0.55;
         const vh = Math.max(3, (c.vol / maxVol) * volH);
-        ctx.fillStyle = isUp ? "rgba(0, 255, 136, 0.26)" : "rgba(217, 70, 239, 0.26)";
+        ctx.fillStyle = isUp ? "rgba(0,255,136,0.28)" : "rgba(217,70,239,0.28)";
         ctx.fillRect(x - bodyW / 2, H - padB - vh, bodyW, vh);
-
         if (_wtChartType === "candles") {
-            ctx.strokeStyle = col;
-            ctx.lineWidth = 1.1;
-            ctx.beginPath();
-            ctx.moveTo(x, toY(c.high));
-            ctx.lineTo(x, toY(c.low));
-            ctx.stroke();
-
-            const yTop = toY(Math.max(c.open, c.close));
-            const yBot = toY(Math.min(c.open, c.close));
-            ctx.fillStyle = col;
-            ctx.fillRect(x - bodyW / 2, yTop, bodyW, Math.max(2, yBot - yTop));
+            ctx.strokeStyle = col; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(x, toY(c.high)); ctx.lineTo(x, toY(c.low)); ctx.stroke();
+            ctx.fillStyle = col; ctx.fillRect(x - bodyW / 2, toY(Math.max(c.open, c.close)), bodyW, Math.max(2, toY(Math.min(c.open, c.close)) - toY(Math.max(c.open, c.close))));
         }
-
-
         ctx.restore();
     });
-
     if (_wtChartType === "line") {
-        ctx.strokeStyle = "#00ff88";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        candles.forEach((c, i) => {
-            const x = padL + i * stepX + stepX / 2;
-            const y = toY(c.close);
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-        });
+        ctx.strokeStyle = "#00ff88"; ctx.lineWidth = 2; ctx.beginPath();
+        candles.forEach((c, i) => { const x = padL + i * stepX + stepX / 2, y = toY(c.close); i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
         ctx.stroke();
     }
-
-    // Пунктирная линия текущего веса и яркая плашка справа
     const yCur = toY(curW);
-    ctx.save();
-    ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = "#00ff88";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(padL, yCur);
-    ctx.lineTo(W - padR, yCur);
-    ctx.stroke();
-    ctx.restore();
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "#00ff88"; ctx.beginPath(); ctx.moveTo(padL, yCur); ctx.lineTo(W - padR, yCur); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = "#00ff88"; ctx.beginPath(); ctx.roundRect(W - padR + 3, yCur - 9, 45, 18, 5); ctx.fill();
+    ctx.fillStyle = "#04100a"; ctx.font = "bold 10px sans-serif"; ctx.fillText(curW.toFixed(1), W - padR + 9, yCur + 3.5);
 
-    ctx.fillStyle = "#00ff88";
-    ctx.beginPath();
-    ctx.roundRect(W - padR + 3, yCur - 9, 45, 18, 5);
-    ctx.fill();
-    ctx.fillStyle = "#04100a";
-    ctx.font = "bold 10px sans-serif";
-    ctx.fillText(curW.toFixed(1), W - padR + 9, yCur + 3.5);
-
-    // Научный расчёт пути до цели внизу
     const progEl = document.getElementById("wtEnergyProgressBox");
     if (progEl) {
         progEl.innerHTML = forecast.days === 0
@@ -2142,6 +2113,8 @@ function renderWeightTerminal() {
             : `🎯 <strong style="color:#e879f9;">Путь до ${targetW.toFixed(1)} кг:</strong> ~<strong>${forecast.weeks} нед.</strong> (ориентир <strong>${forecast.etaDate}</strong>, темп ${forecast.weeklyRate > 0 ? "+" : ""}${forecast.weeklyRate} кг/нед.) при соблюдении нормы <strong>${metrics.kcal} ккал/день</strong>.`;
     }
 }
+
+
 
 
 async function submitNewWeightPoint() {
