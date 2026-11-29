@@ -2020,13 +2020,11 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
 
 function renderWeightTerminal() {
   const modal = document.getElementById("weightTerminalModal");
-  const canvas = document.getElementById("weightChartCanvas")
-    || document.getElementById("weightTerminalCanvas")
-    || document.getElementById("wtChartCanvas")
+  const canvas = document.getElementById("weightTerminalCanvas")
+    || document.getElementById("weightChartCanvas")
     || (modal ? modal.querySelector("canvas") : null);
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
-
 
   if (!canvas.dataset.pinchBound) {
     canvas.dataset.pinchBound = "1";
@@ -2055,30 +2053,46 @@ function renderWeightTerminal() {
   }
 
   const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.getBoundingClientRect();
-  const width = Math.max(280, rect.width || 340);
-  const height = Math.max(260, rect.height || 310);
+  const wrap = document.getElementById("wtCanvasWrap");
+  const rect = (wrap || canvas).getBoundingClientRect();
+  const width = Math.max(300, rect.width || window.innerWidth || 360);
+  const height = Math.max(280, rect.height || Math.round(window.innerHeight * 0.56) || 340);
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
-  ctx.scale(dpr, dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
-  const weights = typeof _getWeightLogSeries === "function"
-    ? _getWeightLogSeries()
-    : (Array.isArray(window.weightHistory) ? window.weightHistory : []);
-  const daysWindow = Number(typeof _wtDays !== "undefined" ? _wtDays : (window._weightChartDays || 14));
-  const targetKg = Number((typeof _wvProfile !== "undefined" && _wvProfile?.target_weight) || _wvProfile?.target_weight_kg || 70.0);
-
-  if (!weights || !weights.length) {
-    ctx.fillStyle = "#8a94a6";
-    ctx.font = "13px Inter, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("Запиши первый утренний вес, чтобы открыть терминал", width / 2, height / 2);
-    return;
-  }
+  const weights = _getWeightLogSeries();
+  const daysWindow = Number(_wtDays || 14);
+  const targetKg = Number(_wvProfile?.targetWeight || _wvProfile?.target_weight_kg || 70.0);
+  const curW = _getLatestWeightValue();
 
   const { candles, support, resistance } = _generateMarketCandles(weights, daysWindow);
   if (!candles.length) return;
+
+  const firstW = candles[0].open;
+  const diffW = +(curW - firstW).toFixed(2);
+  const diffSign = diffW > 0 ? "+" : "";
+  const tickerEl = document.getElementById("wtTickerLine");
+  if (tickerEl) {
+    tickerEl.textContent = `${curW.toFixed(2)} кг (${diffSign}${diffW.toFixed(2)} кг) · Коридор: ${support.toFixed(1)}–${resistance.toFixed(1)} кг`;
+  }
+  const badgeEl = document.getElementById("wtBreakoutBadge");
+  if (badgeEl) {
+    if (curW <= support + 0.15) {
+      badgeEl.textContent = `ПОДДЕРЖКА ${support.toFixed(1)} · РАЗВОРОТ ВВЕРХ`;
+    } else if (curW >= resistance - 0.15) {
+      badgeEl.textContent = `СОПРОТИВЛЕНИЕ ${resistance.toFixed(1)}`;
+    } else {
+      badgeEl.textContent = `В КОРИДОРЕ ${support.toFixed(1)}–${resistance.toFixed(1)}`;
+    }
+  }
+  const progEl = document.getElementById("wtEnergyProgressBox");
+  if (progEl && typeof _computeGoalMetrics === "function") {
+    const m = _computeGoalMetrics(_wvGoalState.direction || "bulk", _wvGoalState.intensity || 1);
+    const fc = _calcPhysiologyForecast(curW, targetKg, _wvGoalState.direction || "bulk", m.kcal, m.tdee);
+    progEl.innerHTML = `🎯 <strong>Путь до ${targetKg.toFixed(1)} кг:</strong> ~${fc.weeks} нед. (ориентир <strong>${fc.etaDate}</strong>, темп ${fc.weeklyRate > 0 ? "+" : ""}${fc.weeklyRate} кг/нед) при норме <strong>${m.kcal} ккал/день</strong>.`;
+  }
 
   const padLeft = 10;
   const padRight = 56;
@@ -2090,7 +2104,7 @@ function renderWeightTerminal() {
 
   let rawMin = Math.min(...candles.map((c) => c.low), support - 0.25);
   let rawMax = Math.max(...candles.map((c) => c.high), resistance + 0.25);
-  if (_wtZoomY > 1.35) {
+  if (_wtViewMode === "goal" || _wtZoomY > 1.35) {
     rawMin = Math.min(rawMin, targetKg - 0.4);
     rawMax = Math.max(rawMax, targetKg + 0.4);
   }
@@ -2104,7 +2118,7 @@ function renderWeightTerminal() {
 
   const supY = yOf(support);
   const resY = yOf(resistance);
-  ctx.fillStyle = "rgba(16, 185, 129, 0.08)";
+  ctx.fillStyle = "rgba(16, 185, 129, 0.09)";
   ctx.fillRect(padLeft, Math.min(supY, resY), plotW, Math.abs(supY - resY));
 
   ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
@@ -2123,7 +2137,8 @@ function renderWeightTerminal() {
     ctx.textAlign = "left";
     ctx.fillText(val.toFixed(1), padLeft + plotW + 6, y + 4);
   }
-    const targetY = yOf(targetKg);
+
+  const targetY = yOf(targetKg);
   if (targetY >= padTop - 6 && targetY <= padTop + plotH + 6) {
     ctx.save();
     ctx.strokeStyle = "#10b981";
@@ -2156,24 +2171,39 @@ function renderWeightTerminal() {
   const maxVol = Math.max(...candles.map((c) => c.volume), 0.2);
   const volTop = height - padBottom - volHeight;
 
+  if (_wtChartType === "line") {
+    ctx.strokeStyle = "#00ff88";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    candles.forEach((c, idx) => {
+      const cx = padLeft + idx * stepX + stepX / 2;
+      const cy = yOf(c.close);
+      if (idx === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    });
+    ctx.stroke();
+  }
+
   candles.forEach((c, idx) => {
     const cx = padLeft + idx * stepX + stepX / 2;
     const isBull = c.close >= c.open;
     const color = isBull ? "#10b981" : "#c084fc";
 
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(cx, yOf(c.high));
-    ctx.lineTo(cx, yOf(c.low));
-    ctx.stroke();
+    if (_wtChartType !== "line") {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, yOf(c.high));
+      ctx.lineTo(cx, yOf(c.low));
+      ctx.stroke();
 
-    const yOpen = yOf(c.open);
-    const yClose = yOf(c.close);
-    const topBody = Math.min(yOpen, yClose);
-    const hBody = Math.max(2, Math.abs(yClose - yOpen));
-    ctx.fillStyle = color;
-    ctx.fillRect(cx - bodyW / 2, topBody, bodyW, hBody);
+      const yOpen = yOf(c.open);
+      const yClose = yOf(c.close);
+      const topBody = Math.min(yOpen, yClose);
+      const hBody = Math.max(2, Math.abs(yClose - yOpen));
+      ctx.fillStyle = color;
+      ctx.fillRect(cx - bodyW / 2, topBody, bodyW, hBody);
+    }
 
     const vH = (c.volume / maxVol) * (volHeight - 6);
     ctx.fillStyle = isBull ? "rgba(16, 185, 129, 0.35)" : "rgba(192, 132, 252, 0.35)";
@@ -2207,6 +2237,7 @@ function renderWeightTerminal() {
     ctx.fillText(candles[i].label, cx, height - 8);
   }
 }
+
 
 
 
