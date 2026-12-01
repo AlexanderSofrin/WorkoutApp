@@ -92,6 +92,14 @@ class DailyNutritionLog(Base):
     checked_meals_json = Column(String(1000), default="[]")  # JSON-список отмеченных приёмов пищи
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
+class CoachMessage(Base):
+    __tablename__ = "coach_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    role = Column(String(20), nullable=False)  # "user" или "assistant"
+    content = Column(String(4000), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
 
 if __name__ == "__main__":

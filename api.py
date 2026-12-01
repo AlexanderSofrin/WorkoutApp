@@ -7,6 +7,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from db_models import User, Workout, Exercise, DailyNutritionLog, CoachMessage
 
 from auth import get_db, hash_password, verify_password, create_access_token, get_current_user
 from models import init_db
@@ -1156,6 +1157,9 @@ def ask_personal_ai_coach(
                 )
                 db.add(w)
         db.commit()
+    db.add(CoachMessage(user_id=current_user.id, role="user", content=req.message.strip()))
+    db.add(CoachMessage(user_id=current_user.id, role="assistant", content=result["reply"]))
+    db.commit()
 
     return {
         "athlete": current_user.full_name or current_user.username,
@@ -1167,6 +1171,26 @@ def ask_personal_ai_coach(
         "from_date": result.get("from_date"),
         "auto_timer_sec": result.get("auto_timer_sec"),
         "updated_weight_kg": result.get("updated_weight_kg")
+    }
+@app.get("/coach/history")
+def get_coach_chat_history(
+    limit: int = 40,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    rows = (
+        db.query(CoachMessage)
+        .filter(CoachMessage.user_id == current_user.id)
+        .order_by(CoachMessage.id.desc())
+        .limit(limit)
+        .all()
+    )
+    rows.reverse()
+    return {
+        "messages": [
+            {"role": r.role, "content": r.content}
+            for r in rows
+        ]
     }
 
 

@@ -59,7 +59,7 @@ async function showDashboard() {
     renderPlan();
 
     await fetch("/workouts/claim-legacy", { method: "POST", headers: authHeaders() });
-    await Promise.all([loadSupport(), loadNutrition(), loadExercisesCatalog(), loadRecommendation(), loadAnalytics()]);
+    await Promise.all([loadSupport(), loadNutrition(), loadExercisesCatalog(), loadRecommendation(), loadAnalytics(), loadCoachHistory()]);
 }
 
 function toggleCoachFullscreen() {
@@ -133,6 +133,24 @@ function formatCoachRichText(rawText) {
 
     return htmlParts.join("");
 }
+
+async function loadCoachHistory() {
+    const box = document.getElementById("aiCoachBox");
+    if (!box) return;
+    try {
+        const res = await fetch("/coach/history?limit=40", { headers: authHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        const msgs = data.messages || [];
+        if (msgs.length > 0) {
+            box.innerHTML = "";
+            msgs.forEach(m => {
+                appendAiChat(m.role === "user" ? "Ты" : "ИИ-тренер", m.content, "#e2e8f0");
+            });
+        }
+    } catch (e) {}
+}
+
 
 function appendAiChat(sender, text, color = "#e2e8f0") {
     const box = document.getElementById("aiCoachBox");
