@@ -1524,153 +1524,126 @@ renderCalDayDetails = function(dateStr) {
     _origRenderCalDayDetails(dateStr);
 };
 
-const GIF_EXERCISE_LIBRARY = [
-    { name: "\u0416\u0438\u043c \u0448\u0442\u0430\u043d\u0433\u0438 \u043b\u0451\u0436\u0430", group: "\u0413\u0440\u0443\u0434\u044c", met: 6.0, gif: "https://tenor.com", tip: "\u0421\u0432\u0435\u0434\u0438 \u043b\u043e\u043f\u0430\u0442\u043a\u0438, \u043e\u043f\u0443\u0441\u043a\u0430\u0439 \u0433\u0440\u0438\u0444 \u043a \u043d\u0438\u0437\u0443 \u0433\u0440\u0443\u0434\u0438." },
-    { name: "\u0416\u0438\u043c \u0433\u0430\u043d\u0442\u0435\u043b\u0435\u0439 \u043d\u0430 \u043d\u0430\u043a\u043b\u043e\u043d\u043d\u043e\u0439 \u0441\u043a\u0430\u043c\u044c\u0435 (30\u00b0)", group: "\u0413\u0440\u0443\u0434\u044c", met: 5.5, gif: "https://tenor.com", tip: "\u041b\u043e\u043a\u0442\u0438 \u043f\u043e\u0434 \u0443\u0433\u043b\u043e\u043c 45\u00b0 \u043a \u043a\u043e\u0440\u043f\u0443\u0441\u0443." },
-    { name: "\u041f\u043e\u0434\u0442\u044f\u0433\u0438\u0432\u0430\u043d\u0438\u044f \u0448\u0438\u0440\u043e\u043a\u0438\u043c \u0445\u0432\u0430\u0442\u043e\u043c", group: "\u0421\u043f\u0438\u043d\u0430", met: 6.0, gif: "https://tenor.com", tip: "\u0422\u044f\u043d\u0438\u0441\u044c \u0432\u0435\u0440\u0445\u043e\u043c \u0433\u0440\u0443\u0434\u0438 \u043a \u043f\u0435\u0440\u0435\u043a\u043b\u0430\u0434\u0438\u043d\u0435." },
-    { name: "\u0422\u044f\u0433\u0430 \u0432\u0435\u0440\u0445\u043d\u0435\u0433\u043e \u0431\u043b\u043e\u043a\u0430 \u043a \u0433\u0440\u0443\u0434\u0438", group: "\u0421\u043f\u0438\u043d\u0430", met: 5.0, gif: "https://tenor.com", tip: "\u0422\u044f\u043d\u0438 \u043b\u043e\u043a\u0442\u044f\u043c\u0438 \u0432\u043d\u0438\u0437, \u0441\u0432\u043e\u0434\u044f \u043b\u043e\u043f\u0430\u0442\u043a\u0438." },
-    { name: "\u041f\u0440\u0438\u0441\u0435\u0434\u0430\u043d\u0438\u044f \u0441\u043e \u0448\u0442\u0430\u043d\u0433\u043e\u0439", group: "\u041d\u043e\u0433\u0438", met: 6.5, gif: "https://tenor.com", tip: "\u041a\u043e\u043b\u0435\u043d\u0438 \u043f\u043e \u043b\u0438\u043d\u0438\u0438 \u043d\u043e\u0441\u043a\u043e\u0432, \u0441\u043f\u0438\u043d\u0430 \u0440\u043e\u0432\u043d\u0430\u044f." },
-    { name: "\u041c\u0430\u0445\u0438 \u0433\u0430\u043d\u0442\u0435\u043b\u044f\u043c\u0438 \u0432 \u0441\u0442\u043e\u0440\u043e\u043d\u044b (\u0441\u0440\u0435\u0434\u043d\u044f\u044f \u0434\u0435\u043b\u044c\u0442\u0430)", group: "\u0414\u0435\u043b\u044c\u0442\u044b", met: 4.5, gif: "https://tenor.com", tip: "\u041f\u043e\u0434\u043d\u0438\u043c\u0430\u0439 \u0447\u0435\u0440\u0435\u0437 \u043b\u043e\u043a\u0442\u0438 \u0434\u043e \u0443\u0440\u043e\u0432\u043d\u044f \u043f\u043b\u0435\u0447." },
-    { name: "\u0416\u0438\u043c \u0433\u0430\u043d\u0442\u0435\u043b\u0435\u0439 \u0441\u0438\u0434\u044f \u043d\u0430 \u043d\u0430\u043a\u043b\u043e\u043d\u043d\u043e\u0439 \u0441\u043a\u0430\u043c\u044c\u0435 (60\u201375\u00b0)", group: "\u0414\u0435\u043b\u044c\u0442\u044b", met: 5.5, gif: "https://tenor.com", tip: "\u041f\u043e\u044f\u0441\u043d\u0438\u0446\u0430 \u043f\u0440\u0438\u0436\u0430\u0442\u0430, \u0431\u0435\u0437 \u0443\u0434\u0430\u0440\u0430 \u0432\u0432\u0435\u0440\u0445\u0443." },
-    { name: "\u041f\u043e\u0434\u044a\u0451\u043c \u0433\u0430\u043d\u0442\u0435\u043b\u0435\u0439 \u043d\u0430 \u0431\u0438\u0446\u0435\u043f\u0441 \u0441\u0442\u043e\u044f", group: "\u0420\u0443\u043a\u0438", met: 4.0, gif: "https://tenor.com", tip: "\u0424\u0438\u043a\u0441\u0438\u0440\u0443\u0439 \u043b\u043e\u043a\u0442\u0438 \u0443 \u043a\u043e\u0440\u043f\u0443\u0441\u0430." },
-    { name: "\u0421\u043a\u0440\u0443\u0447\u0438\u0432\u0430\u043d\u0438\u044f \u043d\u0430 \u043f\u0440\u0435\u0441\u0441 \u043d\u0430 \u043f\u043e\u043b\u0443", group: "\u041f\u0440\u0435\u0441\u0441", met: 3.8, gif: "https://tenor.com", tip: "\u041e\u0442\u0440\u044b\u0432\u0430\u0439 \u043b\u043e\u043f\u0430\u0442\u043a\u0438 \u043d\u0430 \u0432\u044b\u0434\u043e\u0445\u0435." }
-];
+function toggleUnifiedLibrary() {
+    const body = document.getElementById("unifiedLibBody");
+    const arrow = document.getElementById("unifiedLibArrow");
+    if (!body) return;
+    const isClosed = body.style.display === "none";
+    body.style.display = isClosed ? "block" : "none";
+    if (arrow) arrow.style.transform = isClosed ? "rotate(180deg)" : "rotate(0deg)";
+    if (isClosed) renderUnifiedLibrary();
+}
 
-let currentGifGroup = "\u0412\u0441\u0435";
-function renderGifLibrary(group) {
+function _buildExerciseMotionSvg(group) {
+    const colorMap = { "Грудь": "#c084fc", "Спина": "#38bdf8", "Ноги": "#34d399", "Дельты": "#fbbf24", "Руки": "#f472b6", "Пресс": "#22d3ee" };
+    const accent = colorMap[group] || "#38bdf8";
+
+    if (group === "Грудь" || group === "Дельты") {
+        return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
+            <line x1="25" y1="68" x2="135" y2="68" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="80" cy="54" r="7" fill="${accent}" opacity="0.85"/>
+            <g><animateTransform attributeName="transform" type="translate" values="0,12; 0,-12; 0,12" dur="2.4s" repeatCount="indefinite"/>
+                <line x1="36" y1="36" x2="124" y2="36" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
+                <rect x="30" y="28" width="6" height="16" rx="2" fill="${accent}"/>
+                <rect x="124" y="28" width="6" height="16" rx="2" fill="${accent}"/>
+            </g>
+            <text x="80" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Выдох на усилии вверх ↑</text>
+        </svg>`;
+    }
+    if (group === "Спина") {
+        return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
+            <line x1="24" y1="18" x2="136" y2="18" stroke="#64748b" stroke-width="3.5" stroke-linecap="round"/>
+            <g><animateTransform attributeName="transform" type="translate" values="0,14; 0,-8; 0,14" dur="2.5s" repeatCount="indefinite"/>
+                <circle cx="80" cy="36" r="7" fill="${accent}"/>
+                <path d="M56 18 L66 44 L94 44 L104 18" fill="none" stroke="#f8fafc" stroke-width="2.5" stroke-linejoin="round"/>
+                <line x1="80" y1="43" x2="80" y2="66" stroke="${accent}" stroke-width="4" stroke-linecap="round"/>
+            </g>
+            <text x="80" y="79" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Своди лопатки · Локти вниз ↓</text>
+        </svg>`;
+    }
+    if (group === "Ноги") {
+        return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
+            <line x1="30" y1="74" x2="130" y2="74" stroke="#334155" stroke-width="3"/>
+            <g><animateTransform attributeName="transform" type="translate" values="0,0; 0,16; 0,0" dur="2.6s" repeatCount="indefinite"/>
+                <circle cx="80" cy="22" r="7" fill="${accent}"/>
+                <line x1="52" y1="32" x2="108" y2="32" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
+                <polyline points="80,29 80,48 66,60 72,73" fill="none" stroke="${accent}" stroke-width="3" stroke-linejoin="round"/>
+            </g>
+            <text x="80" y="12" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Спина ровная · Упор в пятки</text>
+        </svg>`;
+    }
+    return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
+        <circle cx="80" cy="43" r="18" fill="none" stroke="${accent}" stroke-width="2.5" stroke-dasharray="6 4">
+            <animateTransform attributeName="transform" type="rotate" from="0 80 43" to="360 80 43" dur="6s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="80" cy="43" r="6" fill="${accent}"/>
+        <text x="80" y="77" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Плавный темп · Контроль фаз</text>
+    </svg>`;
+}
+
+let currentGifGroup = "Все";
+
+function renderUnifiedLibrary(group) {
     if (group) currentGifGroup = group;
     const tabsEl = document.getElementById("gifCategoryTabs");
     const gridEl = document.getElementById("exerciseGifLibrary");
     if (!tabsEl || !gridEl) return;
-    const groups = ["\u0412\u0441\u0435", "\u0413\u0440\u0443\u0434\u044c", "\u0421\u043f\u0438\u043d\u0430", "\u041d\u043e\u0433\u0438", "\u0414\u0435\u043b\u044c\u0442\u044b", "\u0420\u0443\u043a\u0438", "\u041f\u0440\u0435\u0441\u0441"];
-    tabsEl.innerHTML = groups.map(g => `<button class="chip-btn" style="${g === currentGifGroup ? 'border-color:#38bdf8; color:#38bdf8; background:rgba(56,189,248,0.15);' : ''}" onclick="renderGifLibrary('${g}')">${g}</button>`).join("");
-        const groupMapRu = { chest: "Грудь", back: "Спина", legs: "Ноги", shoulders: "Дельты", arms: "Руки", core: "Пресс" };
-    const mergedLib = [...GIF_EXERCISE_LIBRARY];
-    (allExercisesCatalog || []).forEach(ex => {
-        if (!mergedLib.some(m => m.name.toLowerCase() === ex.name.toLowerCase())) {
-            mergedLib.push({
-                name: ex.name,
-                group: groupMapRu[ex.muscle_group] || "Все",
-                met: 5.0,
-                gif: "",
-                tip: ex.technique_tips || "Контролируй технику и амплитуду движения."
-            });
-        }
-    });
-    const list = currentGifGroup === "Все" ? mergedLib : mergedLib.filter(item => item.group === currentGifGroup);
+
+    const groups = ["Все", "Грудь", "Спина", "Ноги", "Дельты", "Руки", "Пресс"];
+    tabsEl.innerHTML = groups.map(g =>
+        `<button class="chip-btn" style="${g === currentGifGroup ? 'border-color:#38bdf8; color:#38bdf8; background:rgba(56,189,248,0.15);' : ''}" onclick="renderUnifiedLibrary('${g}')">${g}</button>`
+    ).join("");
+
+    const safeBack = document.getElementById("safeBack")?.checked ?? false;
+    const safeKnees = document.getElementById("safeKnees")?.checked ?? false;
+    const safeElbows = document.getElementById("safeElbows")?.checked ?? false;
+    const groupMapRu = { chest: "Грудь", back: "Спина", legs: "Ноги", shoulders: "Дельты", arms: "Руки", core: "Пресс" };
+
+    const items = (allExercisesCatalog || [])
+        .filter(ex => {
+            if (safeBack && ex.safe_for_lower_back === false) return false;
+            if (safeKnees && ex.safe_for_knees === false) return false;
+            if (safeElbows && ex.safe_for_elbows === false) return false;
+            const ruG = groupMapRu[ex.muscle_group] || "Все";
+            return currentGifGroup === "Все" || ruG === currentGifGroup;
+        })
+        .map(ex => ({
+            name: ex.name,
+            group: groupMapRu[ex.muscle_group] || "База",
+            equipment: ex.equipment || "Зал / Дом",
+            tip: ex.technique_tips || "Контролируй технику и плавность движения.",
+            mistakes: ex.common_mistakes || ""
+        }));
 
     gridEl.innerHTML = "";
-    list.forEach(item => {
+    if (items.length === 0) {
+        gridEl.innerHTML = `<div style="font-size:12px; color:#94a3b8; grid-column:1/-1;">По выбранным фильтрам суставов упражнений не найдено.</div>`;
+        return;
+    }
+
+    items.forEach(item => {
         const safeName = item.name.replace(/'/g, "\\'");
         const card = document.createElement("div");
         card.style.cssText = "background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:10px; display:flex; flex-direction:column; justify-content:space-between; gap:8px;";
-        card.innerHTML = `<div><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><span class="badge" style="font-size:10px; background:rgba(56,189,248,0.15); color:#38bdf8;">${item.group}</span><span style="font-size:10px; color:#fbbf24;">MET ${item.met}</span></div><img src="${item.gif}" alt="${item.name}" loading="lazy" onerror="this.style.display='none'" style="width:100%; height:110px; object-fit:cover; border-radius:8px; background:#1e293b; margin-bottom:6px;"><div style="font-size:13px; font-weight:700; color:#e2e8f0; margin-bottom:4px;">${item.name}</div><div style="font-size:11px; color:#94a3b8; line-height:1.35;">${item.tip}</div></div><button class="btn-primary" style="margin:0; padding:7px; font-size:12px;" onclick="addToPlan('${safeName}')">\uff0b \u0412 \u043f\u043b\u0430\u043d</button>`;
+        card.innerHTML =
+            `<div>` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">` +
+            `<span class="badge" style="font-size:10px; background:rgba(56,189,248,0.15); color:#38bdf8;">${item.group}</span>` +
+            `<span style="font-size:10px; color:#94a3b8;">${item.equipment}</span>` +
+            `</div>` +
+            _buildExerciseMotionSvg(item.group) +
+            `<div style="font-size:13px; font-weight:700; color:#e2e8f0; margin:6px 0 4px; cursor:pointer;" onclick="selectExerciseForForm('${safeName}')">${item.name}</div>` +
+            `<details style="font-size:11px; color:#94a3b8;">` +
+            `<summary style="cursor:pointer; color:#38bdf8;">Техника выполнения</summary>` +
+            `<p style="color:#cbd5e1; margin-top:4px; line-height:1.35;">${item.tip}</p>` +
+            (item.mistakes ? `<p style="color:#fb7185; margin-top:3px; line-height:1.35;"><strong>Ошибки:</strong> ${item.mistakes}</p>` : "") +
+            `</details>` +
+            `</div>` +
+            `<button class="btn-primary" style="margin:0; padding:7px; font-size:12px;" onclick="addToPlan('${safeName}')">＋ В план</button>`;
         gridEl.appendChild(card);
     });
 }
-if (typeof renderGifLibrary === "function") renderGifLibrary();
 
-
-// === SHARP ATHLETIC EMBLEM & STRICT MISSED-DAY GRAY ===
-(function() {
-          const sharpSvg = `<svg width="280" height="310" viewBox="0 0 280 310" fill="none" xmlns="http://w3.org" style="opacity:0.26; filter:drop-shadow(0 0 32px rgba(168,85,247,0.45));">
-      <defs>
-        <linearGradient id="wvShieldGrad" x1="25" y1="15" x2="255" y2="295" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#c084fc"/>
-          <stop offset="52%" stop-color="#8b5cf6"/>
-          <stop offset="100%" stop-color="#a3e635"/>
-        </linearGradient>
-        <linearGradient id="wvCoreFill" x1="140" y1="20" x2="140" y2="290" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#a855f7" stop-opacity="0.24"/>
-          <stop offset="65%" stop-color="#0f172a" stop-opacity="0.12"/>
-          <stop offset="100%" stop-color="#a3e635" stop-opacity="0.18"/>
-        </linearGradient>
-        <linearGradient id="wvBladeGrad" x1="55" y1="85" x2="225" y2="215" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#f8fafc"/>
-          <stop offset="45%" stop-color="#c084fc"/>
-          <stop offset="100%" stop-color="#a3e635"/>
-        </linearGradient>
-      </defs>
-
-      <!-- Внешний рубленый титановый шестиугольный щит -->
-      <path d="M140 14 L250 58 L236 196 L140 294 L44 196 L30 58 Z"
-            fill="url(#wvCoreFill)" stroke="url(#wvShieldGrad)" stroke-width="3.5" stroke-linejoin="miter"/>
-
-      <!-- Внутренняя броневая грань щита -->
-      <path d="M140 28 L236 67 L224 189 L140 276 L56 189 L44 67 Z"
-            stroke="url(#wvShieldGrad)" stroke-width="1.4" stroke-opacity="0.65"/>
-
-      <!-- Верхняя корона-клинок -->
-      <path d="M108 46 L140 34 L172 46 L158 54 L140 47 L122 54 Z" fill="url(#wvBladeGrad)" fill-opacity="0.85"/>
-
-      <!-- Стилизованный силовой гриф с дисками на заднем плане -->
-      <rect x="56" y="136" width="168" height="4" rx="2" fill="url(#wvShieldGrad)" fill-opacity="0.55"/>
-      <rect x="64" y="122" width="6" height="32" rx="1.5" fill="url(#wvShieldGrad)" fill-opacity="0.7"/>
-      <rect x="73" y="127" width="5" height="22" rx="1.5" fill="url(#wvShieldGrad)" fill-opacity="0.55"/>
-      <rect x="210" y="122" width="6" height="32" rx="1.5" fill="url(#wvShieldGrad)" fill-opacity="0.7"/>
-      <rect x="202" y="127" width="5" height="22" rx="1.5" fill="url(#wvShieldGrad)" fill-opacity="0.55"/>
-
-      <!-- Агрессивная остроугольная монограмма W (крылья/клинки) -->
-      <path d="M68 88 L92 88 L112 146 L140 102 L168 146 L188 88 L212 88 L176 176 L158 176 L140 142 L122 176 L104 176 Z"
-            fill="url(#wvBladeGrad)" stroke="#0b0f19" stroke-width="1.5" stroke-linejoin="miter"/>
-
-      <!-- Нижнее остриё монограммы V (наконечник копья) -->
-      <path d="M104 184 L126 184 L140 222 L154 184 L176 184 L140 258 Z"
-            fill="url(#wvShieldGrad)" stroke="#0b0f19" stroke-width="1.5" stroke-linejoin="miter"/>
-
-      <!-- Клубная надпись WORKOUT VAULT -->
-      <text x="140" y="271" text-anchor="middle" fill="#e2e8f0" fill-opacity="0.8"
-            font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="800" letter-spacing="3.2">
-        WORKOUT VAULT
-      </text>
-    </svg>`;
-
-
-
-    const origToggleFs = window.toggleCoachFullscreen;
-    window.toggleCoachFullscreen = function() {
-        if (typeof origToggleFs === "function") origToggleFs();
-        const card = document.getElementById("coachCard");
-        const box = document.getElementById("aiCoachBox");
-        if (!card || !box) return;
-        let wm = document.getElementById("coachBgWatermark");
-        if (!wm) {
-            wm = document.createElement("div");
-            wm.id = "coachBgWatermark";
-            wm.style.cssText = "position:absolute; inset:0; display:none; align-items:center; justify-content:center; pointer-events:none; z-index:0;";
-            wm.innerHTML = sharpSvg;
-            card.style.position = "relative";
-            card.appendChild(wm);
-        }
-        const isFull = card.classList.contains("coach-fullscreen");
-        wm.style.display = isFull ? "flex" : "none";
-        box.style.background = isFull ? "rgba(15, 23, 42, 0.62)" : "#0f172a";
-        box.style.position = "relative";
-        box.style.zIndex = "1";
-    };
-
-    const prevRenderCal = window.renderCalendar;
-    window.renderCalendar = function() {
-        if (typeof prevRenderCal === "function") prevRenderCal();
-        const todayStr = new Date().toLocaleDateString("sv-SE");
-        const schedMap = JSON.parse(localStorage.getItem("wv_scheduled_plans") || "{}");
-        const grid = document.getElementById("calendarGrid");
-        if (!grid) return;
-        grid.querySelectorAll("button").forEach(btn => {
-            const m = (btn.getAttribute("onclick") || "").match(/selectCalDay\('(\d{4}-\d{2}-\d{2})'\)/);
-            if (!m) return;
-            const dStr = m[1];
-            const hasWorkout = Array.isArray(allWorkoutsCache) && allWorkoutsCache.some(w => w.created_at && new Date(w.created_at).toLocaleDateString("sv-SE") === dStr);
-            if (!hasWorkout && dStr < todayStr && Array.isArray(schedMap[dStr]) && schedMap[dStr].length > 0) {
-                btn.style.setProperty("background", "rgba(148, 163, 184, 0.16)", "important");
-                btn.style.setProperty("border", dStr === selectedDateStr ? "2px solid #cbd5e1" : "1px solid rgba(148, 163, 184, 0.45)", "important");
-                btn.style.setProperty("color", "#cbd5e1", "important");
-                const dot = btn.querySelector("div:last-child");
-                if (dot) dot.style.setProperty("background", "#94a3b8", "important");
-            }
-        });
-    };
-})();
 // === УПРАВЛЕНИЕ ЦЕЛЬЮ, АНКЕТОЙ И ПРОФИЛЕМ (v50) ===
 let _wvProfile = JSON.parse(localStorage.getItem("wv_profile_v49") || '{"age":41,"height":176,"weight":67.0,"targetWeight":70.0,"activity":1.55}');
 let _wvGoalState = JSON.parse(localStorage.getItem("wv_goal_state") || '{"direction":"bulk","intensity":1,"prevDirection":"bulk","targetKcal":2541}');

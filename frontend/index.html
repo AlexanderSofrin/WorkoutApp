@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0f19">
     <link rel="manifest" href="manifest.json">
     <title>Workout Vault</title>
-    <link rel="stylesheet" href="style.css?v=67">
+    <link rel="stylesheet" href="style.css?v=68">
     <style>
         @media (min-width: 768px) {
             body { background: radial-gradient(circle at top, #13182e 0%, #07090f 70%); }
@@ -308,73 +308,67 @@
                 </div>
             </div>
 
-            <div class="grid-main">
-                <div class="card">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-                        <h2 style="font-size:18px; color:#38bdf8;">Быстрый подбор упражнений</h2>
-                        <button id="toggleCatalogBtn" onclick="toggleCatalogPanel()" class="btn-link"
-                                style="color:#38bdf8;">📂 Каталог
-                        </button>
+
+            <div class="card" style="margin-bottom: 14px;">
+                <h2 style="font-size:18px; color:#34d399; margin-bottom:12px;">Быстрая запись подхода</h2>
+                <label>Упражнение</label>
+                <input id="exName" type="text" placeholder="Например: Гоблет-приседания">
+                <div class="row-3">
+                    <div><label>Подходы</label><input id="exSets" type="number" value="4"></div>
+                    <div><label>Повторы</label><input id="exReps" type="number" value="15"></div>
+                    <div><label>Вес (кг)</label><input id="exWeight" type="number" step="0.5" placeholder="0"></div>
+                </div>
+                <button onclick="saveWorkout()" class="btn-primary btn-green">Сохранить подход в БД</button>
+                <p id="saveStatus" class="hidden" style="color:#34d399; font-size:12px; text-align:center; margin-top:10px;"></p>
+            </div>
+
+            <div class="card" style="position:relative; overflow:hidden; margin-bottom:14px; padding:0; border:1px solid rgba(168,85,247,0.45); background:linear-gradient(135deg, #0b0f19 0%, #16122b 55%, #091512 100%); box-shadow:0 8px 28px rgba(0,0,0,0.55);">
+                <div onclick="toggleUnifiedLibrary()"
+                     style="position:relative; padding:18px 16px; cursor:pointer; user-select:none; display:flex; align-items:center; justify-content:space-between; min-height:74px; overflow:hidden;">
+                    <svg width="130" height="140" viewBox="0 0 280 310" fill="none"
+                         style="position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); opacity:0.24; pointer-events:none; filter:drop-shadow(0 0 18px rgba(168,85,247,0.6));">
+                        <defs>
+                            <linearGradient id="wvBannerShield" x1="25" y1="15" x2="255" y2="295" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#c084fc"/>
+                                <stop offset="52%" stop-color="#8b5cf6"/>
+                                <stop offset="100%" stop-color="#a3e635"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M140 14 L250 58 L236 196 L140 294 L44 196 L30 58 Z" fill="rgba(168,85,247,0.16)" stroke="url(#wvBannerShield)" stroke-width="5"/>
+                        <rect x="56" y="136" width="168" height="5" fill="url(#wvBannerShield)" fill-opacity="0.7"/>
+                        <rect x="64" y="120" width="7" height="36" fill="url(#wvBannerShield)"/>
+                        <rect x="209" y="120" width="7" height="36" fill="url(#wvBannerShield)"/>
+                        <path d="M68 88 L92 88 L112 146 L140 102 L168 146 L188 88 L212 88 L176 176 L158 176 L140 142 L122 176 L104 176 Z" fill="url(#wvBannerShield)"/>
+                        <path d="M104 184 L126 184 L140 222 L154 184 L176 184 L140 258 Z" fill="url(#wvBannerShield)"/>
+                    </svg>
+
+                    <div style="position:absolute; top:0; left:0; width:16px; height:16px; border-top:2px solid #a3e635; border-left:2px solid #a3e635;"></div>
+                    <div style="position:absolute; bottom:0; right:0; width:16px; height:16px; border-bottom:2px solid #c084fc; border-right:2px solid #c084fc;"></div>
+
+                    <div style="position:relative; z-index:1;">
+                        <div style="font-size:10px; font-weight:800; letter-spacing:2px; color:#a3e635; text-transform:uppercase; margin-bottom:2px;">АРСЕНАЛ ТЕХНИКИ • WORKOUT VAULT</div>
+                        <h2 style="font-size:19px; font-weight:900; letter-spacing:1.2px; color:#f8fafc; margin:0; text-transform:uppercase; text-shadow:0 2px 12px rgba(0,0,0,0.85);">БАЗА УПРАЖНЕНИЙ</h2>
                     </div>
-                    <input id="quickSearchInput" type="text" placeholder="Начни вводить: гоблет, махи, тяга, жим..."
-                           oninput="handleQuickSearch(this.value)">
+
+                    <span id="unifiedLibArrow"
+                          style="position:relative; z-index:1; display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; clip-path:polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%); background:linear-gradient(135deg, rgba(168,85,247,0.28), rgba(163,230,53,0.18)); border:1px solid rgba(192,132,252,0.55); color:#f8fafc; font-size:13px; font-weight:900; transition:transform 0.22s;">▼</span>
+                </div>
+
+                <div id="unifiedLibBody" style="display:none; padding:12px 14px 14px; border-top:1px solid rgba(168,85,247,0.3); background:#0b0f19;">
+                    <input id="quickSearchInput" type="text" placeholder="Поиск: жим, подтягивания, присед, махи..." oninput="handleQuickSearch(this.value)">
                     <div id="quickAutocompleteList" class="autocomplete-box hidden"></div>
-                    <div style="font-size:11px; color:#94a3b8; margin-bottom:6px;">Частые упражнения (нажми, чтобы
-                        добавить в план):
-                    </div>
-                    <div id="quickChipsRow" class="chip-row"></div>
-                    <div id="fullCatalogPanel" class="hidden"
-                         style="margin-top:12px; padding-top:12px; border-top:1px solid #1e293b;">
-                        <div class="checks" style="margin-bottom:8px;">
-                            <label><input id="safeBack" type="checkbox" checked onchange="loadRecommendation()">
-                                Поясница</label>
-                            <label><input id="safeKnees" type="checkbox" checked onchange="loadRecommendation()"> Колени</label>
-                            <label><input id="safeElbows" type="checkbox" checked onchange="loadRecommendation()"> Локти</label>
-                        </div>
-                        <div class="tiles" style="margin-bottom:6px;">
-                            <button onclick="setLocation('')" class="tile-btn" style="border-color:#38bdf8;">Все
-                            </button>
-                            <button onclick="setLocation('home')" class="tile-btn">Дома</button>
-                            <button onclick="setLocation('street')" class="tile-btn">Турник</button>
-                            <button onclick="setLocation('gym')" class="tile-btn">Зал</button>
-                        </div>
-                        <div class="tiles">
-                            <button onclick="loadRecommendation('legs')" class="tile-btn">Ноги</button>
-                            <button onclick="loadRecommendation('core')" class="tile-btn">Пресс</button>
-                            <button onclick="loadRecommendation('back')" class="tile-btn">Спина</button>
-                            <button onclick="loadRecommendation('shoulders')" class="tile-btn">Дельты</button>
-                            <button onclick="loadRecommendation('chest')" class="tile-btn">Грудь</button>
-                            <button onclick="loadRecommendation('arms')" class="tile-btn">Руки</button>
-                        </div>
-                        <div id="coachWorkoutAdvice" class="tip-box"></div>
-                        <div id="exercisesList"></div>
-                    </div>
-                </div>
 
-                <div class="card" style="height:fit-content;">
-                    <h2 style="font-size:18px; color:#34d399; margin-bottom:14px;">Быстрая запись подхода</h2>
-                    <label>Упражнение</label>
-                    <input id="exName" type="text" placeholder="Например: Гоблет-приседания">
-                    <div class="row-3">
-                        <div><label>Подходы</label><input id="exSets" type="number" value="4"></div>
-                        <div><label>Повторы</label><input id="exReps" type="number" value="15"></div>
-                        <div><label>Вес (кг)</label><input id="exWeight" type="number" step="0.5" placeholder="0"></div>
+                    <div class="checks" style="margin:8px 0;">
+                        <label><input id="safeBack" type="checkbox" checked onchange="renderUnifiedLibrary()"> Поясница</label>
+                        <label><input id="safeKnees" type="checkbox" checked onchange="renderUnifiedLibrary()"> Колени</label>
+                        <label><input id="safeElbows" type="checkbox" checked onchange="renderUnifiedLibrary()"> Локти</label>
                     </div>
-                    <button onclick="saveWorkout()" class="btn-primary btn-green">Сохранить подход в БД</button>
-                    <p id="saveStatus" class="hidden"
-                       style="color:#34d399; font-size:12px; text-align:center; margin-top:10px;"></p>
+
+                    <div id="gifCategoryTabs" class="tiles" style="margin-bottom:10px;"></div>
+                    <div id="exerciseGifLibrary" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); gap:10px;"></div>
                 </div>
             </div>
 
-            <div class="card" style="border-left: 4px solid #38bdf8; margin-top: 14px;">
-                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-                    <h2 style="font-size:18px; color:#38bdf8;">Картотека техники (GIF-база)</h2>
-                    <span class="stat-sub">Нажми на упражнение, чтобы посмотреть технику и добавить в план</span>
-                </div>
-                <div id="gifCategoryTabs" class="tiles" style="margin-bottom:10px;"></div>
-                <div id="exerciseGifLibrary"
-                     style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:10px;"></div>
-            </div>
         </section>
 
 
@@ -798,7 +792,7 @@
     </div>
 </div>
 
-<script src="app.js?v=67"></script>
+<script src="app.js?v=68"></script>
 <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));
