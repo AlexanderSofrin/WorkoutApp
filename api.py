@@ -153,6 +153,37 @@ def login_user(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = D
     )
     return TokenResponse(access_token=token, is_onboarded=bool(user.is_onboarded), welcome_message=msg)
 
+@app.post("/auth/demo", response_model=TokenResponse)
+def demo_login(db: Session = Depends(get_db)):
+    """Быстрый вход в демо-аккаунт для проверки приложения рекрутерами и тимлидами."""
+    demo_user = db.query(User).filter(User.username == "demo_reviewer").first()
+    if not demo_user:
+        demo_user = User(
+            username="demo_reviewer",
+            password_hash=hash_password("demo2026"),
+            full_name="Алексей (Демо)",
+            gender="male",
+            age=32,
+            height_cm=180,
+            weight_kg=82.0,
+            target_weight_kg=78.0,
+            goal="cut",
+            work_type="sedentary",
+            work_schedule="5/2",
+            workouts_per_week=3,
+            experience_years=1.5,
+            is_onboarded=True
+        )
+        db.add(demo_user)
+        db.commit()
+        db.refresh(demo_user)
+
+    token = create_access_token(data={"sub": str(demo_user.id)})
+    return TokenResponse(
+        access_token=token,
+        is_onboarded=True,
+        welcome_message="Демо-режим активен! Вы вошли как тестовый атлет."
+    )
 
 
 def _serialize_user_profile(user: User) -> dict:
@@ -980,17 +1011,13 @@ def claim_legacy_workouts(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Привязывает старые записи тренировок без владельца или с user_id=1 к текущему пользователю."""
-    orphan_workouts = db.query(Workout).filter(
-        (Workout.user_id == None) | (Workout.user_id != current_user.id)
-    ).all()
-    moved = 0
+    """Привязывает только ничейные записи (user_id IS NULL) к текущему пользователю."""
+    orphan_workouts = db.query(Workout).filter(Workout.user_id.is_(None)).all()
     for w in orphan_workouts:
-        if w.user_id is None or w.user_id == 1:
-            w.user_id = current_user.id
-            moved += 1
+        w.user_id = current_user.id
     db.commit()
-    return {"status": "ok", "attached_workouts": moved}
+    return {"status": "ok", "attached_workouts": len(orphan_workouts)}
+
 
 class ChatMessageRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)

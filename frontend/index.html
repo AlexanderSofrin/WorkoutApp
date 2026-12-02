@@ -7,6 +7,13 @@
     <link rel="manifest" href="manifest.json">
     <title>Workout Vault</title>
     <link rel="stylesheet" href="style.css?v=67">
+    <style>
+        @media (min-width: 768px) {
+            body { background: radial-gradient(circle at top, #13182e 0%, #07090f 70%); }
+            .container { max-width: 520px !important; margin: 18px auto !important; border: 1px solid #1e293b; border-radius: 22px; padding: 18px !important; box-shadow: 0 24px 70px rgba(0,0,0,0.65); background: #0b0f19; }
+        }
+    </style>
+
 </head>
 <body>
 <div class="container">
@@ -23,17 +30,43 @@
     </header>
 
 
-    <section id="loginSection" class="card login-box">
-        <h2 style="margin-bottom: 6px;">Вход в личный кабинет</h2>
-        <p class="subtitle" style="margin-bottom: 18px;">Авторизация в системе Workout Vault</p>
-        <label>Логин атлета</label>
-        <input id="loginUser" type="text" placeholder="Введите логин" autocomplete="username">
+        <section id="loginSection" class="card login-box">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; background:#0f172a; padding:4px; border-radius:12px; border:1px solid #1e293b; margin-bottom:16px;">
+            <button type="button" id="tabLoginModeBtn" onclick="setAuthMode('login')"
+                    style="background:#1e293b; color:#f8fafc; border:1px solid rgba(168,85,247,0.5); border-radius:9px; padding:8px; font-size:13px; font-weight:700; cursor:pointer;">
+                Вход
+            </button>
+            <button type="button" id="tabRegisterModeBtn" onclick="setAuthMode('register')"
+                    style="background:transparent; color:#94a3b8; border:none; border-radius:9px; padding:8px; font-size:13px; font-weight:700; cursor:pointer;">
+                Регистрация
+            </button>
+        </div>
+
+        <h2 id="authTitle" style="margin-bottom: 4px;">Вход в личный кабинет</h2>
+        <p id="authSubtitle" class="subtitle" style="margin-bottom: 16px;">Авторизация в системе Workout Vault</p>
+
+        <label>Логин или Email</label>
+        <input id="loginUser" type="text" placeholder="Например: anna или anna@mail.ru" autocomplete="username">
         <label>Пароль</label>
-        <input id="loginPass" type="password" placeholder="Введите пароль" autocomplete="current-password">
-        <button onclick="login()" class="btn-primary">Войти в систему</button>
+        <input id="loginPass" type="password" placeholder="Придумайте или введите пароль" autocomplete="current-password">
+
+        <div id="registerInviteWrap" class="hidden">
+            <label>Код доступа (для бета-теста)</label>
+            <input id="registerInviteInput" type="text" value="EMPIRE2026" placeholder="Введите код приглашения">
+        </div>
+
+        <button id="authSubmitBtn" onclick="submitAuthForm()" class="btn-primary" style="margin-top:6px;">Войти в систему</button>
+
+        <div style="margin-top:12px; padding-top:12px; border-top:1px solid #1e293b; text-align:center;">
+            <button type="button" onclick="loginDemo()"
+                    style="width:100%; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.4); color:#7dd3fc; border-radius:11px; padding:9px; font-size:12.5px; font-weight:700; cursor:pointer;">
+                🚀 Быстрый демо-вход (для проверки без регистрации)
+            </button>
+        </div>
         <p id="loginError" class="hidden"
            style="color:#fb7185; font-size:12px; margin-top:10px; text-align:center;"></p>
     </section>
+
 
     <main id="dashboardSection" class="hidden">
         <nav class="nav-bar">
@@ -687,19 +720,33 @@
             </div>
         </div>
 
-        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:10px;">
-            <div><label style="font-size:10px;">Возраст</label><input id="obAgeInput" type="number" value="35"
-                                                                      style="padding:7px; font-size:13px;"></div>
-            <div><label style="font-size:10px;">Рост (см)</label><input id="obHeightInput" type="number" value="176"
-                                                                        style="padding:7px; font-size:13px;"></div>
-            <div><label style="font-size:10px;">Вес (кг)</label><input id="obWeightInput" type="number" step="0.1"
-                                                                       value="70.0"
-                                                                       style="padding:7px; font-size:13px;"></div>
-            <div><label style="font-size:10px; color:#00ff88;">Цель (кг)</label><input id="obTargetInput" type="number"
-                                                                                       step="0.1" value="72.0"
-                                                                                       style="padding:7px; font-size:13px; border-color:rgba(0,255,136,0.45);">
+                <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:10px;">
+            <div>
+                <label style="font-size:10px;">Год рожд.</label>
+                <input id="obBirthYearInput" type="number" value="1990" min="1940" max="2012"
+                       oninput="const y=parseInt(this.value); if(y>1930 && y<2020) document.getElementById('obAgeInput').value = new Date().getFullYear() - y;"
+                       style="padding:7px; font-size:13px;">
+            </div>
+            <div><label style="font-size:10px;">Возраст</label><input id="obAgeInput" type="number" value="36" readonly style="padding:7px; font-size:13px; opacity:0.85;"></div>
+            <div><label style="font-size:10px;">Рост (см)</label><input id="obHeightInput" type="number" value="168" style="padding:7px; font-size:13px;"></div>
+            <div><label style="font-size:10px;">Вес (кг)</label><input id="obWeightInput" type="number" step="0.1" value="60.0" oninput="autoSuggestOnboardingGoal()" style="padding:7px; font-size:13px;"></div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+            <div>
+                <label style="font-size:10.5px; color:#00ff88;">Желаемый вес (кг)</label>
+                <input id="obTargetInput" type="number" step="0.1" value="57.0" oninput="autoSuggestOnboardingGoal()"
+                       style="padding:7px; font-size:13px; border-color:rgba(0,255,136,0.45);">
+            </div>
+            <div>
+                <label style="font-size:10.5px;">Тренировочный стаж</label>
+                <select id="obExperienceSelect" style="width:100%; background:#0f172a; border:1px solid #334155; color:#f8fafc; border-radius:10px; padding:7px; font-size:12px;">
+                    <option value="0.2" selected>Новичок (до 6 мес.)</option>
+                    <option value="1.5">Любитель (0.5–2 года)</option>
+                    <option value="4.0">Опытный (более 2 лет)</option>
+                </select>
             </div>
         </div>
+
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
             <div>
                 <label style="font-size:10.5px; color:#94a3b8;">Утренний мин. вес (необяз.)</label>

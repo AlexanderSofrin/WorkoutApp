@@ -34,6 +34,87 @@ async function login() {
     showDashboard();
 }
 
+let _authMode = "login";
+
+function setAuthMode(mode) {
+    _authMode = mode;
+    const isReg = mode === "register";
+    const lBtn = document.getElementById("tabLoginModeBtn");
+    const rBtn = document.getElementById("tabRegisterModeBtn");
+    if (lBtn && rBtn) {
+        lBtn.style.background = !isReg ? "#1e293b" : "transparent";
+        lBtn.style.color = !isReg ? "#f8fafc" : "#94a3b8";
+        lBtn.style.border = !isReg ? "1px solid rgba(168,85,247,0.5)" : "none";
+        rBtn.style.background = isReg ? "#1e293b" : "transparent";
+        rBtn.style.color = isReg ? "#00ff88" : "#94a3b8";
+        rBtn.style.border = isReg ? "1px solid rgba(0,255,136,0.5)" : "none";
+    }
+    document.getElementById("authTitle").textContent = isReg ? "Создание нового аккаунта" : "Вход в личный кабинет";
+    document.getElementById("authSubtitle").textContent = isReg ? "Зарегистрируйся за 5 секунд и заполни стартовую анкету" : "Авторизация в системе Workout Vault";
+    document.getElementById("authSubmitBtn").textContent = isReg ? "Создать аккаунт и перейти к анкете" : "Войти в систему";
+    document.getElementById("registerInviteWrap")?.classList.toggle("hidden", !isReg);
+    document.getElementById("loginError")?.classList.add("hidden");
+}
+
+async function submitAuthForm() {
+    if (_authMode === "login") return login();
+    const err = document.getElementById("loginError");
+    err.classList.add("hidden");
+    const username = (document.getElementById("loginUser")?.value || "").trim();
+    const password = document.getElementById("loginPass")?.value || "";
+    const invite_code = (document.getElementById("registerInviteInput")?.value || "EMPIRE2026").trim();
+
+    if (username.length < 2 || password.length < 4) {
+        err.textContent = "Логин должен быть от 2 символов, а пароль — от 4 символов";
+        err.classList.remove("hidden");
+        return;
+    }
+
+    const res = await fetch("/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password, invite_code })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        err.textContent = data.detail || "Ошибка регистрации";
+        err.classList.remove("hidden");
+        return;
+    }
+    token = data.access_token;
+    localStorage.setItem("wv_token", token);
+    localStorage.removeItem("wv_weight_logs_v1");
+    localStorage.removeItem("wv_scheduled_plans");
+    workoutPlan = [];
+    await showDashboard();
+    checkAndOpenOnboarding();
+}
+
+async function loginDemo() {
+    const err = document.getElementById("loginError");
+    err?.classList.add("hidden");
+    const res = await fetch("/auth/demo", { method: "POST" });
+    if (!res.ok) {
+        if (err) { err.textContent = "Не удалось запустить демо-режим"; err.classList.remove("hidden"); }
+        return;
+    }
+    const data = await res.json();
+    token = data.access_token;
+    localStorage.setItem("wv_token", token);
+    await showDashboard();
+}
+
+function autoSuggestOnboardingGoal() {
+    const curW = parseFloat(document.getElementById("obWeightInput")?.value) || 0;
+    const tgtW = parseFloat(document.getElementById("obTargetInput")?.value) || 0;
+    const goalSel = document.getElementById("obGoalSelect");
+    if (!goalSel || !curW || !tgtW) return;
+    if (tgtW < curW - 0.5) goalSel.value = "cut";
+    else if (tgtW > curW + 0.5) goalSel.value = "bulk";
+    else goalSel.value = "recomp";
+}
+
+
 function logout() {
     localStorage.removeItem("wv_token");
     token = "";
@@ -1607,9 +1688,11 @@ function _calcMaintenanceTdee() {
     const h = parseFloat(_wvProfile.height) || 176;
     const age = parseInt(_wvProfile.age) || 41;
     const act = parseFloat(_wvProfile.activity) || 1.55;
-    const bmr = 10 * w + 6.25 * h - 5 * age + 5;
+    const genderOffset = _wvProfile.gender === "female" ? -161 : 5;
+    const bmr = 10 * w + 6.25 * h - 5 * age + genderOffset;
     return Math.round(bmr * act);
 }
+
 
 function openProfileModal() {
     const m = document.getElementById("profileCenterModal");
@@ -1716,7 +1799,9 @@ function _computeGoalMetrics(dir, step) {
             { mult: 0.70, min: 1550, t: "Жёсткая сушка (Профи)", b: "5. Спорт-сушка (-30%)", n: "⚠️ Предельный безопасный дефицит (порог ≥ 1550 ккал/день). Только для опытных." }
         ];
         const s = cutSteps[Math.min(4, Math.max(0, step - 1))];
-        kcal = Math.max(s.min, Math.round(tdee * s.mult));
+        const genderMinFloor = _wvProfile.gender === "female" ? 1350 : s.min;
+        kcal = Math.max(genderMinFloor, Math.round(tdee * s.mult));
+
         title = s.t; badge = s.b; note = s.n;
     } else if (dir === "bulk") {
         const bulkSteps = [
@@ -2601,6 +2686,7 @@ async function checkAndOpenOnboarding() {
         if (prof.target_weight_kg) _wvProfile.targetWeight = prof.target_weight_kg;
         if (prof.height_cm) _wvProfile.height = prof.height_cm;
         if (prof.age) _wvProfile.age = prof.age;
+        _wvProfile.gender = prof.gender || _wvProfile.gender || "male";
         localStorage.setItem("wv_profile_v49", JSON.stringify(_wvProfile));
         _syncGoalCardsUI();
 
@@ -2623,12 +2709,13 @@ async function submitOnboardingWizard() {
         full_name: (document.getElementById("obNameInput")?.value || "").trim() || "Атлет",
         gender: document.getElementById("obGenderSelect")?.value || "male",
         age: parseInt(document.getElementById("obAgeInput")?.value) || 35,
-        height_cm: parseFloat(document.getElementById("obHeightInput")?.value) || 176,
-        weight_kg: parseFloat(document.getElementById("obWeightInput")?.value) || 70.0,
-        target_weight_kg: parseFloat(document.getElementById("obTargetInput")?.value) || 72.0,
+        height_cm: parseFloat(document.getElementById("obHeightInput")?.value) || 168,
+        weight_kg: parseFloat(document.getElementById("obWeightInput")?.value) || 60.0,
+        target_weight_kg: parseFloat(document.getElementById("obTargetInput")?.value) || 57.0,
         work_type: document.getElementById("obWorkTypeSelect")?.value || "mixed",
         work_schedule: document.getElementById("obScheduleSelect")?.value || "2/2",
         goal: document.getElementById("obGoalSelect")?.value || "recomp",
+        experience_years: parseFloat(document.getElementById("obExperienceSelect")?.value) || 0.2,
         workouts_per_week: 3
     };
     const res = await fetch("/auth/onboarding", {
@@ -2643,11 +2730,24 @@ async function submitOnboardingWizard() {
             height: payload.height_cm,
             weight: payload.weight_kg,
             targetWeight: payload.target_weight_kg,
+            gender: payload.gender,
             activity: actMap[payload.work_type] || 1.55,
             knownMinW: minW,
             knownMaxW: maxW
         };
         localStorage.setItem("wv_profile_v49", JSON.stringify(_wvProfile));
+
+        const startDir = payload.goal === "recomp" ? "hold" : payload.goal;
+        const startIntensity = payload.goal === "cut" ? 2 : 1;
+        const mCalc = _computeGoalMetrics(startDir, startIntensity);
+        _wvGoalState = {
+            direction: startDir,
+            intensity: startIntensity,
+            prevDirection: startDir,
+            targetKcal: mCalc.kcal
+        };
+        localStorage.setItem("wv_goal_state", JSON.stringify(_wvGoalState));
+
         localStorage.removeItem("wv_weight_logs_v1");
         _recordWeightBar(payload.weight_kg);
         const m = document.getElementById("onboardingWelcomeModal");
@@ -2657,6 +2757,7 @@ async function submitOnboardingWizard() {
         await Promise.all([loadSupport(), loadNutrition()]);
     }
 }
+
 
 
 function initV49Modules() {
