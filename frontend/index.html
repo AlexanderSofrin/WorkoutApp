@@ -191,22 +191,26 @@
                    style="font-size:12px; color:#cbd5e1; background:#0f172a; padding:10px 12px; border-radius:10px; margin-top:12px;"></p>
             </div>
         </section>
-                        <!-- ВКЛАДКА 2: ТРЕНЕРСКАЯ И ПЛАНЕР -->
-        <section id="tab-workout" class="hidden" style="position:relative;">
+                            <!-- ВКЛАДКА 2: ТРЕНЕРСКАЯ И ПЛАНЕР -->
+        <section id="tab-workout" class="hidden">
             <style>
-                #tab-workout > .card { position:relative; z-index:1; background:rgba(11, 15, 25, 0.88) !important; }
-                #tab-workout > .card h2,
-                #tab-workout > .card button,
-                #tab-workout > .card span,
-                #tab-workout > .card input,
-                #tab-workout > .card #coachMiniTimer,
-                #tab-workout > .card #coachAccBody,
-                #tab-workout > .card #timerAccBody,
-                #tab-workout > .card #planAccBody,
-                #tab-workout > .card #unifiedLibBody,
-                #tab-workout > .card #quickLogAccBody { position:relative; z-index:3; }
-                #coachCard.coach-fullscreen { position:fixed !important; top:0 !important; bottom:0 !important; left:50% !important; transform:translateX(-50%) !important; width:100vw !important; max-width:780px !important; height:100dvh !important; margin:0 !important; border-radius:0 !important; z-index:9999 !important; background:#0b0f19 !important; display:flex !important; flex-direction:column !important; overflow:hidden !important; border-left:1px solid #1e293b !important; border-right:1px solid #1e293b !important; }
-
+                #tab-workout > .card {
+                    position: relative;
+                    background-color: #0b0f19 !important;
+                    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 360 560' fill='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='40' y1='40' x2='320' y2='520' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0%25' stop-color='%23c084fc'/%3E%3Cstop offset='50%25' stop-color='%238b5cf6'/%3E%3Cstop offset='100%25' stop-color='%23a3e635'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg opacity='0.28'%3E%3Cpath d='M180 68 L296 118 L278 362 L180 488 L82 362 L64 118 Z' fill='%23a855f7' fill-opacity='0.14' stroke='url(%23g)' stroke-width='3.5'/%3E%3Cpath d='M180 84 L280 128 L264 352 L180 466 L96 352 L80 128 Z' stroke='url(%23g)' stroke-width='1.5' stroke-opacity='0.7'/%3E%3Crect x='86' y='256' width='188' height='5' fill='url(%23g)' fill-opacity='0.75'/%3E%3Crect x='94' y='236' width='7' height='45' fill='url(%23g)'/%3E%3Crect x='259' y='236' width='7' height='45' fill='url(%23g)'/%3E%3Cpath d='M104 184 L130 184 L152 254 L180 202 L208 254 L230 184 L256 184 L218 292 L198 292 L180 252 L162 292 L142 292 Z' fill='url(%23g)'/%3E%3Cpath d='M140 306 L164 306 L180 360 L196 306 L220 306 L180 414 Z' fill='url(%23g)'/%3E%3Ctext x='180' y='442' text-anchor='middle' fill='%23e2e8f0' font-family='sans-serif' font-size='10.5' font-weight='900' letter-spacing='3.5'%3EWORKOUT VAULT%3C/text%3E%3C/g%3E%3C/svg%3E") !important;
+                    background-repeat: no-repeat !important;
+                    background-position: center 74px !important;
+                    background-size: 350px 540px !important;
+                    background-attachment: fixed !important;
+                }
+                #tab-workout #coachAccBody,
+                #tab-workout #timerAccBody,
+                #tab-workout #planAccBody,
+                #tab-workout #unifiedLibBody,
+                #tab-workout #quickLogAccBody {
+                    background: #0b0f19 !important;
+                }
+                #coachCard.coach-fullscreen { position:fixed !important; top:0 !important; bottom:0 !important; left:50% !important; transform:translateX(-50%) !important; width:100vw !important; max-width:780px !important; height:100dvh !important; margin:0 !important; border-radius:0 !important; z-index:9999 !important; background:#0b0f19 !important; background-image:none !important; display:flex !important; flex-direction:column !important; overflow:hidden !important; border-left:1px solid #1e293b !important; border-right:1px solid #1e293b !important; }
                 #coachCard.coach-fullscreen .coach-inner-wrap { display:flex !important; flex-direction:column !important; height:100% !important; min-height:0 !important; }
                 #coachCard.coach-fullscreen #coachAccBody { display:flex !important; flex-direction:column !important; flex:1 !important; min-height:0 !important; padding-bottom:14px !important; }
                 #coachCard.coach-fullscreen #aiCoachBox { flex:1 !important; max-height:none !important; min-height:0 !important; overflow-y:auto !important; }
@@ -222,6 +226,8 @@
                 .wv-wave span { display:block; width:3px; height:5px; border-radius:2px; background:#00ff88; transition:height 60ms ease; }
                 .wv-send-btn { width:38px; height:38px; border-radius:11px; border:none; background:linear-gradient(135deg, #00ff88, #10b981); color:#04100a; cursor:pointer; flex-shrink:0; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,255,136,0.28); }
             </style>
+
+
 
             <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:2; overflow:hidden; padding:8px 0;">
                 <svg viewBox="0 0 280 460" fill="none" style="width:86%; max-width:350px; height:95%; opacity:0.42; filter:drop-shadow(0 0 22px rgba(168,85,247,0.55));">
@@ -254,12 +260,13 @@
                             <button id="fullscreenCoachBtn" type="button" onclick="toggleCoachFullscreen()" style="width:34px; height:34px; padding:0; clip-path:polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%); background:rgba(168,85,247,0.2); border:1px solid rgba(168,85,247,0.55); color:#e9d5ff; display:inline-flex; align-items:center; justify-content:center; cursor:pointer;" title="Развернуть на весь экран">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
                             </button>
-                            <span id="coachAccArrow" onclick="toggleCoachAccordion()" style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; clip-path:polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%); background:linear-gradient(135deg, rgba(192,132,252,0.28), rgba(0,255,136,0.16)); border:1px solid rgba(192,132,252,0.55); color:#f8fafc; font-size:13px; font-weight:900; transition:transform 0.22s; cursor:pointer; transform:rotate(180deg);">▼</span>
+                            <span id="coachAccArrow" onclick="toggleCoachAccordion()" style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; clip-path:polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%); background:linear-gradient(135deg, rgba(192,132,252,0.28), rgba(0,255,136,0.16)); border:1px solid rgba(192,132,252,0.55); color:#f8fafc; font-size:13px; font-weight:900; transition:transform 0.22s; cursor:pointer;">▼</span>
                         </div>
                     </div>
-                    <div id="coachAccBody" style="display:block; padding:0 14px 14px; border-top:1px solid rgba(192,132,252,0.25);">
+                    <div id="coachAccBody" style="display:none; padding:0 14px 14px; border-top:1px solid rgba(192,132,252,0.25);">
                         <div id="aiCoachBox" style="background:rgba(15,23,42,0.82); border:1px solid #1e293b; border-radius:12px; padding:12px; max-height:260px; overflow-y:auto; font-size:13px; margin:10px 0;"></div>
-                        <div id="coachInputCapsule" class="wv-capsule">
+
+                            <div id="coachInputCapsule" class="wv-capsule">
                             <input id="aiCoachInput" type="text" placeholder="Спроси тренера или надиктуй..." onkeydown="if(event.key==='Enter') askAiCoach()">
                             <button id="aiVoiceBtn" type="button" onclick="startAiVoice()" title="Голосовой ввод" class="wv-mic-btn">
                                 <span class="wv-mic-ico" style="display:inline-flex; align-items:center; justify-content:center;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><rect x="9" y="2" width="6" height="12" rx="1"></rect><path d="M5 10v2a7 7 0 0 0 14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line><line x1="8" y1="22" x2="16" y2="22"></line></svg></span>
@@ -312,9 +319,10 @@
                         <div style="font-size:9.5px; font-weight:800; letter-spacing:1.8px; color:#00ff88; text-transform:uppercase; margin-bottom:2px;">БОЕВОЙ ЛИСТ • WORKOUT PLAN</div>
                         <h2 style="font-size:18px; font-weight:900; letter-spacing:0.8px; color:#f8fafc; margin:0; text-transform:uppercase;">ПЛАН ТРЕНИРОВКИ</h2>
                     </div>
-                    <span id="planAccArrow" style="position:relative; z-index:1; display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; clip-path:polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%); background:linear-gradient(135deg, rgba(0,255,136,0.25), rgba(56,189,248,0.16)); border:1px solid rgba(0,255,136,0.55); color:#f8fafc; font-size:13px; font-weight:900; transition:transform 0.22s; transform:rotate(180deg);">▼</span>
+                    <span id="planAccArrow" style="position:relative; z-index:1; display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; clip-path:polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%); background:linear-gradient(135deg, rgba(0,255,136,0.25), rgba(56,189,248,0.16)); border:1px solid rgba(0,255,136,0.55); color:#f8fafc; font-size:13px; font-weight:900; transition:transform 0.22s;">▼</span>
                 </div>
-                <div id="planAccBody" style="display:block; padding:12px 14px 14px; border-top:1px solid rgba(16,185,129,0.28);">
+                <div id="planAccBody" style="display:none; padding:12px 14px 14px; border-top:1px solid rgba(16,185,129,0.28);">
+
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
                         <input id="workoutDateInput" type="date" style="background:#090d16; border:1px solid rgba(16,185,129,0.4); color:#e2e8f0; padding:6px 10px; border-radius:8px; font-size:12px; margin:0; width:auto;">
                         <button onclick="clearPlan()" class="btn-link" style="color:#fb7185; font-size:12px;">Очистить план</button>
