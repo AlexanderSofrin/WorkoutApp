@@ -697,34 +697,86 @@ function startAiVoice() {
 
 
 
+let restMsLeft = 60000;
+let restPresetMs = 60000;
+let restEndTimestamp = 0;
+let stopwatchStartTimestamp = 0;
+let stopwatchElapsedMs = 0;
+let chronoMode = "countdown"; // "countdown" | "stopwatch"
+
+function selectRestPreset(seconds) {
+    chronoMode = "countdown";
+    restPresetMs = seconds * 1000;
+    restMsLeft = restPresetMs;
+    resumeRestTimer();
+}
+
 function startRestTimer(seconds) {
+    selectRestPreset(seconds);
+}
+
+function startStopwatchMode() {
     stopRestTimer();
-    restSecondsLeft = seconds;
-    updateRestDisplay();
+    chronoMode = "stopwatch";
+    stopwatchElapsedMs = 0;
+    resumeRestTimer();
+}
+
+function resumeRestTimer() {
+    if (restInterval) return;
+    if (chronoMode === "countdown") {
+        if (restMsLeft <= 0) restMsLeft = restPresetMs || 60000;
+        restEndTimestamp = performance.now() + restMsLeft;
+    } else {
+        stopwatchStartTimestamp = performance.now() - stopwatchElapsedMs;
+    }
+
     restInterval = setInterval(() => {
-        restSecondsLeft--;
-        updateRestDisplay();
-        if (restSecondsLeft <= 0) {
-            stopRestTimer();
-            const badge = document.getElementById("coachMiniTimer");
-            if (badge) badge.textContent = "🔥 В ПОДХОД!";
-            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        if (chronoMode === "countdown") {
+            restMsLeft = Math.max(0, restEndTimestamp - performance.now());
+            updateRestDisplay(restMsLeft);
+            if (restMsLeft <= 0) {
+                stopRestTimer();
+                const badge = document.getElementById("coachMiniTimer");
+                if (badge) badge.textContent = "🔥 В ПОДХОД!";
+                if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+            }
+        } else {
+            stopwatchElapsedMs = performance.now() - stopwatchStartTimestamp;
+            updateRestDisplay(stopwatchElapsedMs);
         }
-    }, 1000);
+    }, 33);
 }
 
 function stopRestTimer() {
-    if (restInterval) clearInterval(restInterval);
-    restInterval = null;
+    if (restInterval) {
+        clearInterval(restInterval);
+        restInterval = null;
+    }
 }
 
-function updateRestDisplay() {
-    const mins = Math.floor(restSecondsLeft / 60);
-    const secs = restSecondsLeft % 60;
-    const formatted = String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+function resetRestTimer() {
+    stopRestTimer();
+    if (chronoMode === "countdown") {
+        restMsLeft = 0;
+        updateRestDisplay(0);
+    } else {
+        stopwatchElapsedMs = 0;
+        updateRestDisplay(0);
+    }
+}
+
+function updateRestDisplay(ms = 0) {
+    const totalCs = Math.floor(Math.max(0, ms) / 10);
+    const cs = totalCs % 100;
+    const totalSec = Math.floor(totalCs / 100);
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    const formatted = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
     const badge = document.getElementById("coachMiniTimer");
     if (badge) badge.textContent = "⏱ " + formatted;
 }
+
 function isBaseExercise(name) {
     const low = name.toLowerCase();
     return ["присед", "тяга", "жим", "подтягив", "брусь", "отжиман", "выпад"].some(k => low.includes(k));
