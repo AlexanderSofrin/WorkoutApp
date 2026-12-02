@@ -372,7 +372,7 @@ def _call_gigachat_llm(messages: list[dict]) -> Optional[str]:
         "model": model_name,
         "messages": messages,
         "temperature": 0.4,
-        "max_tokens": 260
+        "max_tokens": 520
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -603,6 +603,24 @@ def _extract_all_dates(text: str) -> list:
 
 _SESSION_DRAFT: dict[int, list[dict]] = {}  # Живой черновик текущей тренировки по ходу диалога
 
+_PLAN_PROGRESS: dict[int, dict[str, int]] = {}  # {user_id: {"exercise_name_low": done_sets_count}}
+
+
+def _is_workout_plan_dictation(low_msg: str) -> bool:
+    """Определяет, что пользователь диктует или скидывает ПЛАН тренировки, а не отчёт о выполненных подходах."""
+    plan_cues = (
+        "первым упражнением", "вторым упражнением", "третьим упражнением", "четвертым упражнением", "четвёртым упражнением",
+        "сделаю", "буду делать", "планирую", "намерен", "хочу сделать",
+        "рабочих подход", "отдых ", "суперсет", " в финале", "на пампе", "на каждую руку",
+        "1. ноги", "2. спина", "3. пресс", "1. грудь", "2. плечи", "2. руки"
+    )
+    if any(c in low_msg for c in plan_cues):
+        return True
+    # Оборванная диктовка плана вида "... три подхода по" без цифры повторений в конце
+    if re.search(r"(?:подход\w*|сета|сетов)\s+по\s*$", low_msg.strip()):
+        return True
+    return False
+
 
 def _format_draft_lines(items: list[dict]) -> tuple[list[str], int, float]:
     lines = []
@@ -777,7 +795,8 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "target_date": target_date, "workout_entry": None, "updated_weight_kg": None
         }
 
-    is_chat_discussion = "?" in clean_msg or _is_negated_or_discussion(low_msg)
+    is_plan_text = _is_workout_plan_dictation(low_msg)
+    is_chat_discussion = "?" in clean_msg or _is_negated_or_discussion(low_msg) or is_plan_text
     normalized_batch_text = re.sub(r"\s+(?=\d+[\.\)]\s*[А-ЯЁA-Z])", "\n", clean_msg)
     batch_items = [] if is_chat_discussion else parse_batch_workout_log(normalized_batch_text)
 
@@ -1018,7 +1037,10 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         }
 
     # 3. Упражнение с одним или серией подходов по ходу тренировки
-    parsed_single = parse_workout_command(clean_msg) if "?" not in clean_msg and len(clean_msg.split()) <= 9 else None
+    is_live_set_report = bool(
+        re.search(r"\b(?:сделал|выполнил|ещ[её]\s+(?:один|два|три|\d+)\s+подход|подход\w*\s+по)\b", low_msg))
+    parsed_single = parse_workout_command(clean_msg) if (
+                "?" not in clean_msg and not is_live_set_report and len(clean_msg.split()) <= 22) else None
 
     if parsed_single and parsed_single.get("entries"):
         matched_name = _match_catalog_exercise(parsed_single["exercise_name"], db)
@@ -1118,7 +1140,8 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         f"мягко подхвати его волну и поддержи по-товарищески на равных, без дешёвого пафоса, лести и канцеляризмов.\n\n"
         f"ДАННЫЕ АТЛЕТА:\n{db_context}\n{sched_note}{draft_context}{active_note} {compressed_note}\n\n"
         f"ПРАВИЛА ОТВЕТА:\n"
-        f"1. ФОРМАТ И ЗАПРЕТ НА РОЛЕВЫЕ РЕМАРКИ: 3–4 коротких предложения связным текстом, БЕЗ нумерованных списков. "
+        f"1. ФОРМАТ И ЗАПРЕТ НА РОЛЕВЫЕ РЕМАРКИ: в обычном диалоге отвечай 3–4 короткими предложениями связным текстом (нумерованный список используй ТОЛЬКО при выстраивании плана тренировки по правилу 5.2). "
+
         f"Первую главную мысль выдели **жирным шрифтом**. "
         f"СТРОГО ЗАПРЕЩЕНЫ ролевые действия и ремарки в звёздочках вроде *улыбается*, *почёсывает подбородок*, *кивает* — пиши только живую человеческую речь без сценических описаний.\n"
 
@@ -1131,6 +1154,17 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         f"4. ЖИВОЙ ТЕМП В ЗАЛЕ: если атлет пишет во время тренировки — отвечай коротко и бодро как напарник у стойки, "
         f"подскажи темп отдыха и при необходимости предложи добивку строго под домашний инвентарь.\n"
         f"5. ИНВЕНТАРЬ И БЕЗОПАСНОСТЬ: дома только гантели, турник, брусья, скамья и резинки. "
+        f"5.1. УЧЁТ ПОДХОДОВ В РЕАЛЬНОМ ВРЕМЕНИ: общайся тепло, живо и по-дружески в своём привычном стиле, БЕЗ лишней воды. "
+        f"Когда атлет сообщает о выполненных подходах по ЛЮБОМУ упражнению, коротко поддержи его и в самом конце ответа ВСЕГДА выведи аккуратную строку-итог по этому упражнению, суммируя подходы из истории текущей тренировки в формате:\n"
+        f"✅ **[Название упражнения] — [общее число подходов] × [повторы/время] ([вес, если есть])**\n"
+        f"И сразу короткий вопрос: «Продолжаем дальше, делаем ещё подход или переходим к следующему?»\n"
+        f"5.2. ПРИЁМ ПЛАНА И УТОЧНЕНИЕ ЦИФР: если атлет надиктовал или скинул план тренировки на сегодня или завтра — "
+        f"выстрой все названные упражнения в ровный пронумерованный ряд без воды (1. Упражнение — подходы × повторы, вес) и спроси: «Занести в блокнот или начинаем выполнять?» "
+        f"Если в диктовке не хватает цифры повторений или веса — просто коротко уточни сколько вышло.\n"
+
+        f"5.3. СТРОКА-ЧЕКПОИНТ ПОСЛЕ ПОДХОДА: когда атлет сообщает о выполненном подходе/подходах, в самом низу ответа всегда ставь короткую строку-навигатор: "
+        f"«✅ Выполнено: [Упражнение — подходы×повторы]. Что делаем дальше: ещё подход или идём к следующему?»\n"
+
         f"Запрещены становая тяга, приседания со штангой, жим из-за головы и клубные тренажёры. Береги поясницу, плечи, колени и локти.\n"
         f"6. JSON ТОЛЬКО ПРИ ДИКТОВКЕ: если в ЭТОМ сообщении диктуют новые подходы для записи, добавь в самом конце "
         f"[DRAFT_JSON][{{\"exercise_name\": \"Название\", \"sets\": 3, \"reps\": 12, \"weight\": 15.5}}][/DRAFT_JSON]. "
