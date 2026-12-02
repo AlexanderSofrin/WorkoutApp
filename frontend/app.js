@@ -143,18 +143,33 @@ async function showDashboard() {
     await Promise.all([loadSupport(), loadNutrition(), loadExercisesCatalog(), loadRecommendation(), loadAnalytics(), loadCoachHistory()]);
 }
 
+function toggleCoachAccordion() {
+    const card = document.getElementById("coachCard");
+    if (card && card.classList.contains("coach-fullscreen")) return;
+    const body = document.getElementById("coachAccBody");
+    const arrow = document.getElementById("coachAccArrow");
+    if (!body) return;
+    const isClosed = body.style.display === "none";
+    body.style.display = isClosed ? "block" : "none";
+    if (arrow) arrow.style.transform = isClosed ? "rotate(180deg)" : "rotate(0deg)";
+}
+
 function toggleCoachFullscreen() {
     const card = document.getElementById("coachCard");
     const btn = document.getElementById("fullscreenCoachBtn");
+    const body = document.getElementById("coachAccBody");
+    const arrow = document.getElementById("coachAccArrow");
+    if (!card || !btn) return;
     const isFull = card.classList.toggle("coach-fullscreen");
+    if (body) body.style.display = isFull ? "flex" : "block";
+    if (arrow) arrow.style.transform = "rotate(180deg)";
     btn.innerHTML = isFull
-        ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>`
-        : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>`;
-
-    btn.title = isFull ? "Свернуть чат" : "Развернуть на весь экран";
+        ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>`
+        : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>`;
     const box = document.getElementById("aiCoachBox");
     if (box) box.scrollTop = box.scrollHeight;
 }
+
 
 
 let isSendingCoach = false;
