@@ -1111,10 +1111,13 @@ async function loadSupport() {
     const d = await res.json();
         const nameEl = document.getElementById("profileModalName");
     if (nameEl) nameEl.textContent = d.athlete;
+    localStorage.setItem("wv_username", d.athlete || "");
     const initEl = document.getElementById("headerAvatarInitials");
     if (initEl && !localStorage.getItem("wv_avatar_data")) {
-        initEl.textContent = (d.athlete || "АС").slice(0, 2).toUpperCase();
+        initEl.textContent = (d.athlete || "АТ").slice(0, 2).toUpperCase();
     }
+    if (typeof _initClubCardAndDailyQuote === "function") _initClubCardAndDailyQuote();
+
 
     document.getElementById("protocolTitle").textContent = d.protocol_title;
     document.getElementById("mentorMessage").textContent = d.mentor_message;
@@ -2141,19 +2144,23 @@ function _calcPhysiologyForecast(curW, targetW, dir, targetKcal, tdee) {
 function _getWeightLogSeries() {
     let logs = JSON.parse(localStorage.getItem("wv_weight_logs_v1") || "[]");
     if (!Array.isArray(logs)) logs = [];
-    if (logs.length === 0) {
-        const curW = _getLatestWeightValue();
+    const curW = _getLatestWeightValue();
+    if (logs.length === 0 || (logs.length <= 4 && Math.abs((logs[logs.length - 1]?.close || curW) - curW) > 3.5)) {
+        const minW = parseFloat(_wvProfile.knownMinW) || +(curW - 0.3).toFixed(2);
+        const maxW = parseFloat(_wvProfile.knownMaxW) || +(curW + 0.3).toFixed(2);
+        const midW = +((minW + maxW) / 2).toFixed(2);
         const seed = [
-            { date: new Date(Date.now() - 6 * 86400000).toLocaleDateString("sv-SE"), open: 66.8, high: 67.2, low: 66.7, close: 67.0 },
-            { date: new Date(Date.now() - 4 * 86400000).toLocaleDateString("sv-SE"), open: 67.0, high: 67.5, low: 66.9, close: 67.3 },
-            { date: new Date(Date.now() - 2 * 86400000).toLocaleDateString("sv-SE"), open: 67.3, high: 67.6, low: 67.1, close: 67.2 },
-            { date: new Date().toLocaleDateString("sv-SE"), open: 67.2, high: Math.max(67.2, curW), low: curW, close: curW }
+            { date: new Date(Date.now() - 6 * 86400000).toLocaleDateString("sv-SE"), open: midW, high: maxW, low: minW, close: curW },
+            { date: new Date(Date.now() - 3 * 86400000).toLocaleDateString("sv-SE"), open: curW, high: maxW, low: minW, close: curW },
+            { date: new Date().toLocaleDateString("sv-SE"), open: curW, high: Math.max(curW, maxW), low: Math.min(curW, minW), close: curW }
         ];
         localStorage.setItem("wv_weight_logs_v1", JSON.stringify(seed));
         return seed;
     }
     return logs;
 }
+
+
 
 function _recordWeightBar(newW) {
     const todayIso = new Date().toLocaleDateString("sv-SE");
@@ -2846,14 +2853,26 @@ async function checkAndOpenOnboarding() {
     try {
         const res = await fetch("/auth/me", { headers: authHeaders() });
         if (!res.ok) return;
-        const prof = await res.json();
+                const prof = await res.json();
+        const prevW = parseFloat(_wvProfile.weight) || 0;
         if (prof.weight_kg) _wvProfile.weight = prof.weight_kg;
         if (prof.target_weight_kg) _wvProfile.targetWeight = prof.target_weight_kg;
         if (prof.height_cm) _wvProfile.height = prof.height_cm;
         if (prof.age) _wvProfile.age = prof.age;
         _wvProfile.gender = prof.gender || _wvProfile.gender || "male";
+        if (prof.goal) {
+            const mappedDir = prof.goal === "recomp" ? "hold" : prof.goal;
+            _wvGoalState.direction = mappedDir;
+            localStorage.setItem("wv_goal_state", JSON.stringify(_wvGoalState));
+        }
         localStorage.setItem("wv_profile_v49", JSON.stringify(_wvProfile));
+        if (prof.weight_kg && Math.abs(prevW - prof.weight_kg) > 2.0) {
+            localStorage.removeItem("wv_weight_logs_v1");
+            _recordWeightBar(prof.weight_kg);
+        }
         _syncGoalCardsUI();
+        renderWeightTerminal();
+
 
         if (prof.is_onboarded === false) {
             const m = document.getElementById("onboardingWelcomeModal");
