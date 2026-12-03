@@ -26,7 +26,7 @@ _PENDING_PLANS: dict[int, dict] = {}
 _ACTIVE_EXERCISES: dict[int, dict] = {}  # {user_id: {"name": str, "weight": float}}
 _WEIGHT_REMINDED_DAY: dict[int, str] = {}
 _LAST_LOGGED_SESSION: dict[int, list[dict]] = {}
-MAX_WINDOW_MESSAGES = 8
+MAX_WINDOW_MESSAGES = 24
 
 _GIGACHAT_TOKEN_CACHE: dict[str, object] = {"token": "", "expires_at": 0.0}
 _SSL_CTX = ssl._create_unverified_context()
@@ -781,10 +781,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
     sched_res = _handle_schedule_dialog(user.id, clean_msg, scheduled_plans, first_name)
     if sched_res:
         return sched_res
-    # 0.1. Мгновенный перехват диктовки сетов во время тренировки (Live Copilot)
-    live_res = _fast_parse_live_copilot(user.id, clean_msg, db, first_name)
-    if live_res:
-        return live_res
+
 
 
     want_plan, want_notebook = _has_explicit_record_intent(low_msg, user.id, check_prev=True)
@@ -1044,75 +1041,10 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "target_date": None
         }
 
-    # 3. Упражнение с одним или серией подходов по ходу тренировки
-    is_live_set_report = bool(
-        re.search(r"\b(?:сделал|выполнил|ещ[её]\s+(?:один|два|три|\d+)\s+подход|подход\w*\s+по)\b", low_msg))
-    parsed_single = parse_workout_command(clean_msg) if (
-                "?" not in clean_msg and not is_live_set_report and len(clean_msg.split()) <= 22) else None
 
-    if parsed_single and parsed_single.get("entries"):
-        matched_name = _match_catalog_exercise(parsed_single["exercise_name"], db)
-        parsed_single["exercise_name"] = matched_name
-        first_e = parsed_single["entries"][0]
-        _ACTIVE_EXERCISES[user.id] = {"name": matched_name, "weight": first_e.get("weight", 0)}
 
-        cur_plan, cur_notebook = _has_explicit_record_intent(low_msg, user.id, check_prev=False)
-        if cur_plan:
-            parts = [f"{e['sets']}×{e['reps']} ({e['weight']} кг)" for e in parsed_single["entries"]]
-            summary = f"{matched_name}: " + ", ".join(parts)
-            reply = random.choice(FAST_SET_PRAISES).format(name=first_name, summary=summary)
-            append_session_memory(user.id, "user", clean_msg)
-            append_session_memory(user.id, "assistant", reply)
-            return {
-                "reply": reply, "mode": "live_set", "workout_entry": parsed_single,
-                "updated_weight_kg": None, "suggested_plan": None, "target_date": target_date
-            }
 
-        # Если пользователь сразу сказал «запиши в базу / в блокнот» вместе с упражнением
-        if cur_notebook:
-            new_items = [{
-                "exercise_name": matched_name,
-                "sets": int(e.get("sets") or 1),
-                "reps": int(e.get("reps") or 1),
-                "weight": float(e.get("weight") or 0),
-                "done": True
-            } for e in parsed_single["entries"]]
-            lines, total_sets, total_tonnage = _format_draft_lines(new_items)
-            compress_session_memory(user.id, f"Записано: {matched_name} ({total_sets} подх.)")
-            _SESSION_DRAFT.pop(user.id, None)
-            _PENDING_PLANS.pop(user.id, None)
-            reply = f"**Записал в базу, {first_name}!**\n\n" + "\n".join(lines)
-            return {
-                "reply": reply, "mode": "workout_logged", "suggested_plan": new_items,
-                "target_date": target_date, "workout_entry": None, "updated_weight_kg": None
-            }
 
-        sess_list = _SESSION_DRAFT.setdefault(user.id, [])
-        for e in parsed_single["entries"]:
-            sess_list.append({
-                "exercise_name": matched_name,
-                "sets": int(e.get("sets") or 1),
-                "reps": int(e.get("reps") or 1),
-                "weight": float(e.get("weight") or 0),
-                "done": True
-            })
-        _PENDING_PLANS[user.id] = {"items": list(sess_list), "target_date": target_date}
-
-        reps_seq = ", ".join(str(e.get("reps", 1)) for e in parsed_single["entries"])
-        tot_r = sum(int(e.get("sets", 1)) * int(e.get("reps", 1)) for e in parsed_single["entries"])
-        w_val = float(first_e.get("weight", 0))
-        w_txt = f" · вес {w_val} кг" if w_val > 0 else ""
-        reply = (
-            f"**Принято, {first_name}! {matched_name}:** {len(parsed_single['entries'])} подх. "
-            f"({reps_seq} = **{tot_r} повт.**{w_txt}).\n"
-            f"Добавил в черновик (всего позиций: {len(sess_list)}). Диктуй дальше или скажи **«занеси в базу»**."
-        )
-        append_session_memory(user.id, "user", clean_msg)
-        append_session_memory(user.id, "assistant", reply)
-        return {
-            "reply": reply, "mode": "chat", "workout_entry": None,
-            "updated_weight_kg": None, "suggested_plan": None, "target_date": None
-        }
 
     # 4. Диалог с GigaChat-Max: живой характер напарника + спортивная физиология + контекст БД
     db_context = _build_user_context(user, db, target_date=target_date)
