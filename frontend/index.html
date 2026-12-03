@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0f19">
     <link rel="manifest" href="manifest.json">
     <title>Workout Vault</title>
-    <link rel="stylesheet" href="style.css?v=79">
+    <link rel="stylesheet" href="style.css?v=80">
     <style>
 
         @media (min-width: 768px) {
@@ -475,7 +475,7 @@
                     </div>
                 </div>
             </div>
-                <div class="card" style="margin-bottom: 0; padding: 12px 14px;">
+                <div class="card" style="margin-bottom: 12px; padding: 12px 14px;">
                     <div onclick="const b=document.getElementById('vaultStatsAccBody'), a=document.getElementById('vaultStatsAccArrow'); const open=b.style.display==='none'; b.style.display=open?'block':'none'; a.style.transform=open?'rotate(180deg)':'rotate(0deg)';"
                          style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
                         <div>
@@ -892,7 +892,7 @@
     </div>
 </div>
 
-<script src="app.js?v=79"></script>
+<script src="app.js?v=80"></script>
 <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));
