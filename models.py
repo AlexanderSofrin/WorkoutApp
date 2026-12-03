@@ -165,11 +165,7 @@ def init_db():
             db.add_all(starter_exercises)
             db.commit()
 
-        try:
-            from import_catalog import run_import
-            run_import()
-        except Exception as e:
-            print(f"[CATALOG SYNC]: {e}")
+
 
 
 

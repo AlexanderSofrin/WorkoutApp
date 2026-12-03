@@ -17,12 +17,23 @@ from fastapi.responses import RedirectResponse
 
 from datetime import datetime, timedelta
 from db_models import User, Workout, Exercise, DailyNutritionLog
-import re
+
+
+import threading
+
+def _bg_sync_catalog():
+    try:
+        from import_catalog import run_import
+        run_import()
+    except Exception as e:
+        print(f"[CATALOG SYNC]: {e}")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    threading.Thread(target=_bg_sync_catalog, daemon=True).start()
     yield
+
 
 
 app = FastAPI(title="Workout Vault Enterprise API", version="2.2.0", lifespan=lifespan)
