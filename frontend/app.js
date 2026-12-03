@@ -1864,6 +1864,17 @@ function _calcMaintenanceTdee() {
 function openProfileModal() {
     const m = document.getElementById("profileCenterModal");
     if (!m) return;
+    const rawFull = (_wvProfile.fullName || document.getElementById("profileModalName")?.textContent || localStorage.getItem("wv_username") || "").trim();
+    const parts = rawFull.split(/\s+/);
+    const fInp = document.getElementById("profFirstNameInput");
+    const lInp = document.getElementById("profLastNameInput");
+    const showChk = document.getElementById("profShowLastNameToggle");
+    if (fInp) fInp.value = _wvProfile.firstName || parts[0] || "";
+    if (lInp) lInp.value = _wvProfile.lastName !== undefined ? _wvProfile.lastName : parts.slice(1).join(" ");
+    if (showChk) showChk.checked = Boolean(_wvProfile.showLastNameOnCard);
+
+    const curWInp = document.getElementById("profCurrentWeightInput");
+    if (curWInp) curWInp.value = _getLatestWeightValue() || _wvProfile.weight || 67.0;
     document.getElementById("profAgeInput").value = _wvProfile.age || 41;
     document.getElementById("profHeightInput").value = _wvProfile.height || 176;
     document.getElementById("profTargetWeightInput").value = _wvProfile.targetWeight || 70.0;
@@ -1878,6 +1889,7 @@ function closeProfileModal() {
     m.classList.add("hidden");
     m.style.display = "none";
 }
+
 function _syncAvatarUI() {
     const savedImg = localStorage.getItem("wv_avatar_data");
     const hdrImg = document.getElementById("headerAvatarImg");
@@ -1901,15 +1913,67 @@ function handleAvatarUpload(input) {
     reader.readAsDataURL(file);
 }
 
-function saveProfileCenter() {
-    _wvProfile.age = parseInt(document.getElementById("profAgeInput")?.value) || 41;
-    _wvProfile.height = parseFloat(document.getElementById("profHeightInput")?.value) || 176;
-    _wvProfile.targetWeight = parseFloat(document.getElementById("profTargetWeightInput")?.value) || 70.0;
-    _wvProfile.activity = parseFloat(document.getElementById("profActivitySelect")?.value) || 1.55;
+async function saveProfileCenter() {
+    const firstName = (document.getElementById("profFirstNameInput")?.value || "").trim() || "Атлет";
+    const lastName = (document.getElementById("profLastNameInput")?.value || "").trim();
+    const showLast = Boolean(document.getElementById("profShowLastNameToggle")?.checked);
+    const fullName = lastName ? `${firstName} ${lastName}` : firstName;
+
+    const newCurWeight = parseFloat(document.getElementById("profCurrentWeightInput")?.value) || _getLatestWeightValue() || 67.0;
+    const newTargetWeight = parseFloat(document.getElementById("profTargetWeightInput")?.value) || newCurWeight;
+    const newAge = parseInt(document.getElementById("profAgeInput")?.value) || 41;
+    const newHeight = parseFloat(document.getElementById("profHeightInput")?.value) || 176;
+    const newAct = parseFloat(document.getElementById("profActivitySelect")?.value) || 1.55;
+
+    _wvProfile.firstName = firstName;
+    _wvProfile.lastName = lastName;
+    _wvProfile.fullName = fullName;
+    _wvProfile.showLastNameOnCard = showLast;
+    _wvProfile.weight = newCurWeight;
+    _wvProfile.targetWeight = newTargetWeight;
+    _wvProfile.age = newAge;
+    _wvProfile.height = newHeight;
+    _wvProfile.activity = newAct;
     localStorage.setItem("wv_profile_v49", JSON.stringify(_wvProfile));
+    localStorage.setItem("wv_username", fullName);
+
+    const nameEl = document.getElementById("profileModalName");
+    if (nameEl) nameEl.textContent = fullName;
+    const initEl = document.getElementById("headerAvatarInitials");
+    if (initEl && !localStorage.getItem("wv_avatar_data")) {
+        const initials = lastName ? (firstName[0] + lastName[0]) : firstName.slice(0, 2);
+        initEl.textContent = initials.toUpperCase();
+    }
+
+    _recordWeightBar(newCurWeight);
+    _initClubCardAndDailyQuote();
     _syncGoalCardsUI();
+    renderWeightTerminal();
     closeProfileModal();
+
+    const workMap = { "1.375": "sedentary", "1.55": "mixed", "1.725": "physical", "1.95": "sport" };
+    const goalDir = _wvGoalState.direction === "hold" ? "recomp" : (_wvGoalState.direction || "recomp");
+    try {
+        await fetch("/auth/profile", {
+            method: "PUT",
+            headers: authHeaders(),
+            body: JSON.stringify({
+                full_name: fullName,
+                gender: _wvProfile.gender || "male",
+                age: newAge,
+                height_cm: newHeight,
+                weight_kg: newCurWeight,
+                target_weight_kg: newTargetWeight,
+                goal: goalDir,
+                work_type: workMap[String(newAct)] || "mixed",
+                work_schedule: "2/2",
+                workouts_per_week: 3
+            })
+        });
+        await Promise.all([loadSupport(), loadNutrition()]);
+    } catch (e) {}
 }
+
 
 function changeAppLanguage(lang) {
     localStorage.setItem("wv_lang", lang);
@@ -2963,14 +3027,19 @@ function _initClubCardAndDailyQuote() {
         const dayIndex = Math.floor(Date.now() / 86400000) % LEGEND_QUOTES_POOL.length;
         qBox.textContent = LEGEND_QUOTES_POOL[dayIndex];
     }
-    const rawUser = (document.getElementById("profileModalName")?.textContent || localStorage.getItem("wv_username") || "ATLETE").trim();
+    const rawUser = (_wvProfile.fullName || document.getElementById("profileModalName")?.textContent || localStorage.getItem("wv_username") || "АТЛЕТ").trim();
+    const parts = rawUser.split(/\s+/);
+    const fName = _wvProfile.firstName || parts[0] || "АТЛЕТ";
+    const lName = _wvProfile.lastName !== undefined ? _wvProfile.lastName : parts.slice(1).join(" ");
+    const cardDisplay = (_wvProfile.showLastNameOnCard && lName) ? `${fName} ${lName}` : fName;
+
     let hash = 0;
     for (let i = 0; i < rawUser.length; i++) hash = ((hash << 5) - hash) + rawUser.charCodeAt(i);
     const numId = String(Math.abs(hash % 8999) + 1001);
     const codeStr = `WV-${numId}-2026`;
 
     const holderEl = document.getElementById("clubCardHolderName");
-    if (holderEl) holderEl.textContent = `${rawUser.toUpperCase()} • АТЛЕТ`;
+    if (holderEl) holderEl.textContent = `АТЛЕТ • ${cardDisplay.toUpperCase()}`;
     const metaEl = document.getElementById("clubCardMemberCode");
     if (metaEl) metaEl.textContent = `ID: ${codeStr}`;
     const numEl = document.getElementById("clubBarcodeNumberText");
@@ -2990,6 +3059,7 @@ function _initClubCardAndDailyQuote() {
         svgBox.innerHTML = `<svg viewBox="0 0 ${Math.ceil(x)} 42" style="height:42px; max-width:100%;">${bars}</svg>`;
     }
 }
+
 
 
 function initV49Modules() {
