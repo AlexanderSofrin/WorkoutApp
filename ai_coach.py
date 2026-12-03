@@ -910,7 +910,9 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             except Exception:
                 pass
         llm_cleaned = re.sub(r"\[DRAFT_JSON\].*", "", llm_raw, flags=re.DOTALL).strip()
-        reply = _extract_and_store_plan(user.id, llm_cleaned, db, target_date)
+        _extract_and_store_plan(user.id, llm_cleaned, db, target_date)
+        reply = llm_cleaned
+
         append_session_memory(user.id, "user", clean_msg)
         append_session_memory(user.id, "assistant", reply)
         return {
