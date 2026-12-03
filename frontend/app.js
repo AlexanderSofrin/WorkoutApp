@@ -1608,13 +1608,13 @@ function _estimate3SetsKcal(groupRu, name = "") {
     const low = name.toLowerCase();
     const w = typeof _getLatestWeightValue === "function" ? _getLatestWeightValue() : 67;
     const wFactor = Math.max(0.85, Math.min(1.45, w / 70));
-    let base = 24;
-    if (groupRu === "Ноги") base = low.includes("разгибан") || low.includes("сгибан") || low.includes("икр") ? 22 : 38;
-    else if (groupRu === "Спина") base = low.includes("становая") || low.includes("тяга") || low.includes("подтягив") ? 34 : 26;
-    else if (groupRu === "Грудь") base = low.includes("жим") || low.includes("брусь") ? 30 : 22;
-    else if (groupRu === "Дельты") base = low.includes("жим") ? 26 : 19;
-    else if (groupRu === "Руки") base = 17;
-    else if (groupRu === "Пресс") base = 16;
+    let base = 36;
+    if (groupRu === "Ноги") base = low.includes("разгибан") || low.includes("сгибан") || low.includes("икр") ? 34 : 56;
+    else if (groupRu === "Спина") base = low.includes("становая") || low.includes("тяга") || low.includes("подтягив") ? 48 : 38;
+    else if (groupRu === "Грудь") base = low.includes("жим") || low.includes("брусь") ? 44 : 34;
+    else if (groupRu === "Дельты") base = low.includes("жим") ? 38 : 28;
+    else if (groupRu === "Руки") base = 26;
+    else if (groupRu === "Пресс") base = 25;
     return Math.round(base * wFactor);
 }
 
@@ -1626,28 +1626,46 @@ function _buildAnatomyBadgeSvg(groupRu) {
 
     return `<svg viewBox="0 0 56 62" style="width:54px; height:60px; flex-shrink:0; background:#070b14; border-radius:10px; border:1px solid #1e293b;">
         <circle cx="28" cy="8.5" r="4.2" fill="#334155"/>
-        <!-- Дельты -->
         <circle cx="15.5" cy="17.5" r="3.6" ${groupRu === "Дельты" ? glow : dim}/>
         <circle cx="40.5" cy="17.5" r="3.6" ${groupRu === "Дельты" ? glow : dim}/>
-        <!-- Грудь / Спина -->
         <path d="M18.5 15.5 L27.2 15.5 L27.2 23.5 L19.5 22.5 Z" ${groupRu === "Грудь" || groupRu === "Спина" ? glow : dim}/>
         <path d="M28.8 15.5 L37.5 15.5 L36.5 22.5 L28.8 23.5 Z" ${groupRu === "Грудь" || groupRu === "Спина" ? glow : dim}/>
-        <!-- Пресс -->
         <rect x="22" y="24.5" width="12" height="12.5" rx="2.5" ${groupRu === "Пресс" ? glow : dim}/>
-        <!-- Руки -->
         <rect x="11" y="21.5" width="4.2" height="15" rx="2" ${groupRu === "Руки" ? glow : dim}/>
         <rect x="40.8" y="21.5" width="4.2" height="15" rx="2" ${groupRu === "Руки" ? glow : dim}/>
-        <!-- Ноги -->
         <path d="M20.5 38.5 L27 38.5 L25.8 57.5 L20.2 57.5 Z" ${groupRu === "Ноги" ? glow : dim}/>
         <path d="M29 38.5 L35.5 38.5 L35.8 57.5 L30.2 57.5 Z" ${groupRu === "Ноги" ? glow : dim}/>
     </svg>`;
 }
 
 let currentLibraryFilter = "ALL";
+let currentEquipFilter = "ALL";
+let showAllVariations = false;
 
 function setLibraryFilter(group) {
     currentLibraryFilter = group;
     renderUnifiedLibrary();
+}
+
+function setEquipFilter(eqKey) {
+    currentEquipFilter = eqKey;
+    renderUnifiedLibrary();
+}
+
+function toggleLibVariations() {
+    showAllVariations = !showAllVariations;
+    renderUnifiedLibrary();
+}
+
+function _matchEquipCategory(item, eqKey) {
+    if (eqKey === "ALL") return true;
+    const low = ((item.name || "") + " " + (item.equipment || "")).toLowerCase();
+    if (eqKey === "barbell") return low.includes("штанг") || low.includes("гриф") || low.includes("ez-");
+    if (eqKey === "dumbbell") return low.includes("гантел") || low.includes("гир");
+    if (eqKey === "machine") return low.includes("тренаж") || low.includes("блок") || low.includes("кроссовер") || low.includes("смит") || low.includes("хаммер") || low.includes("машин") || low.includes("гравитрон");
+    if (eqKey === "bodyweight") return low.includes("свой вес") || low.includes("турник") || low.includes("брусь") || low.includes("перекладин") || low.includes("пол") || low.includes("отжиман") || low.includes("планк") || low.includes("скручиван") || low.includes("подтягив");
+    if (eqKey === "band") return low.includes("резин") || low.includes("эспандер") || low.includes("жгут");
+    return true;
 }
 
 function addExerciseToPlanFromCard(name, btnEl) {
@@ -1662,41 +1680,61 @@ function addExerciseToPlanFromCard(name, btnEl) {
     }
 }
 
-const GROUP_RU_MAP = {
-    "chest": "Грудь",
-    "back": "Спина",
-    "legs": "Ноги",
-    "shoulders": "Дельты",
-    "arms": "Руки",
-    "core": "Пресс"
-};
+
+
+
 
 
 function renderUnifiedLibrary() {
+
     const container = document.getElementById("exerciseGifLibrary");
     const tabsBox = document.getElementById("gifCategoryTabs");
     if (!container) return;
 
     const groups = ["ALL", "chest", "back", "legs", "shoulders", "arms", "core"];
+    const equips = [
+        { k: "ALL", l: "Все снаряды" },
+        { k: "barbell", l: "Штанга / Гриф" },
+        { k: "dumbbell", l: "Гантели / Гири" },
+        { k: "machine", l: "Тренажёры / Блоки" },
+        { k: "bodyweight", l: "Свой вес / Турник" },
+        { k: "band", l: "Резина" }
+    ];
+
     if (tabsBox) {
-        tabsBox.innerHTML = groups.map(g => {
+        const groupHtml = groups.map(g => {
             const label = g === "ALL" ? "Все" : (GROUP_RU_MAP[g] || g);
             const active = currentLibraryFilter === g;
             return `<button type="button" class="chip-btn" style="${active ? 'border-color:#a855f7; color:#f3e8ff; background:rgba(168,85,247,0.22);' : ''}" onclick="setLibraryFilter('${g}')">${label}</button>`;
         }).join("");
+
+        const equipHtml = equips.map(eq => {
+            const active = currentEquipFilter === eq.k;
+            return `<button type="button" class="chip-btn" style="font-size:11px; padding:4px 9px; ${active ? 'border-color:#38bdf8; color:#e0f2fe; background:rgba(56,189,248,0.22);' : 'opacity:0.88;'}" onclick="setEquipFilter('${eq.k}')">${eq.l}</button>`;
+        }).join("");
+
+        const varBtn = `<button type="button" class="chip-btn" style="font-size:11px; padding:4px 9px; ${showAllVariations ? 'border-color:#fbbf24; color:#fef3c7; background:rgba(251,191,36,0.2);' : 'color:#94a3b8;'}" onclick="toggleLibVariations()">${showAllVariations ? '✓ Все 747 вариаций' : '+ Вариации (747)'}</button>`;
+
+        tabsBox.innerHTML = `<div style="display:flex; flex-wrap:wrap; gap:6px; width:100%;">${groupHtml}</div>` +
+            `<div style="display:flex; flex-wrap:wrap; gap:5px; width:100%; margin-top:6px; padding-top:6px; border-top:1px solid #1e293b;">${equipHtml}${varBtn}</div>`;
     }
 
     const query = (document.getElementById("libSearchInput")?.value || document.getElementById("quickSearchInput")?.value || "").trim().toLowerCase();
     const filtered = (allExercisesCatalog || []).filter(ex => {
         const rawGroup = ex.muscle_group || ex.group || "";
+        const nameStr = ex.name || "";
         const equip = ex.equipment || "Зал / Площадка";
+        if (!showAllVariations && !query && /\((в суперсете|с паузой в пиковой|с акцентом на негатив)/i.test(nameStr)) {
+            return false;
+        }
         const matchGroup = currentLibraryFilter === "ALL" || rawGroup === currentLibraryFilter;
-        const matchQuery = !query || (ex.name || "").toLowerCase().includes(query) || equip.toLowerCase().includes(query);
-        return matchGroup && matchQuery;
+        const matchEquip = _matchEquipCategory(ex, currentEquipFilter);
+        const matchQuery = !query || nameStr.toLowerCase().includes(query) || equip.toLowerCase().includes(query);
+        return matchGroup && matchEquip && matchQuery;
     });
 
     if (filtered.length === 0) {
-        container.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:20px; color:#64748b; font-size:0.88em;">Упражнения не найдены. Попробуй изменить запрос.</div>`;
+        container.innerHTML = `<div style="text-align:center; padding:20px; color:#64748b; font-size:0.88em;">Упражнения не найдены. Попробуй сбросить фильтр снаряда или изменить поиск.</div>`;
         return;
     }
 
@@ -1736,8 +1774,17 @@ function renderUnifiedLibrary() {
                 <strong style="color:#38bdf8;">Техника выполнения:</strong> ${tech}
             </div>
         </div>`;
-    }).join("") + (filtered.length > 60 ? `<div style="text-align:center; padding:10px; color:#94a3b8; font-size:0.8em;">Показаны первые 60 из ${filtered.length}. Уточни поиск сверху ↑</div>` : "");
+    }).join("") + (filtered.length > 60 ? `<div style="text-align:center; padding:10px; color:#94a3b8; font-size:0.8em;">Показаны первые 60 из ${filtered.length}. Уточни фильтр сверху ↑</div>` : "");
 }
+const GROUP_RU_MAP = {
+    "chest": "Грудь",
+    "back": "Спина",
+    "legs": "Ноги",
+    "shoulders": "Дельты",
+    "arms": "Руки",
+    "core": "Пресс"
+};
+
 
 
 
