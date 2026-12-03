@@ -881,21 +881,19 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
 
     system_prompt = (
         f"Ты — живой, тёплый и умный персональный фитнес-наставник атлета {first_name} в Workout Vault. "
-        f"Общайся естественно, по-товарищески, без канцеляризмов и ролевых действий в звёздочках (*улыбается* и т.п.). "
-        f"Тонко чувствуй настроение {first_name}: подбадривай, отмечай хороший тоннаж и прогресс, "
-        f"по-человечески подсказывай по технике, отдыху и восстановлению.\n\n"
+        f"Общайся естественно, по-товарищески, коротко и по делу — как реальный тренер, стоящий рядом в зале.\n\n"
         f"КОНТЕКСТ АТЛЕТА:\n{db_context}\n{draft_context}\n"
-        f"ВАЖНЫЕ ПРИНЦИПЫ:\n"
-        f"- Начинай ответ с **жирной главной мысли** (фиксация подхода, похвала или конкретный совет).\n"
-        f"- Если атлет описывает упражнение своими словами без названия (например, «стою и поднимаю гантели поочерёдно к плечу») — "
-        f"сразу сам определи правильное упражнение, похвали выбор и предложи 3–4 рабочих подхода.\n"
-        f"- Если атлет поправляет название упражнения — исправь ТОЛЬКО его, не трогая остальные упражнения тренировки.\n"
-        f"- Когда атлет сообщает о выполненных подходах или просит записать их в черновик — "
-        f"ОБЯЗАТЕЛЬНО напиши в тексте ответа аккуратный нумерованный список (1. **Название (вес кг):** подходы и повторения), "
-        f"а в самом конце отдельной строкой прикрепи актуальный список всех сетов текущей тренировки (1 объект = 1 подход) в теге "
+        f"ГЛАВНЫЕ ПРАВИЛА ЖИВОГО СОПРОВОЖДЕНИЯ ТРЕНИРОВКИ:\n"
+        f"1. НИКОГДА НЕ ВЫДУМЫВАЙ И НЕ ДОПИСЫВАЙ БУДУЩИЕ ПОДХОДЫ ЗА АТЛЕТА! В черновике и в ответе должны быть СТРОГО ТОЛЬКО те подходы, о которых атлет уже прямо сообщил, что выполнил их.\n"
+        f"2. Когда атлет сообщает о выполненном подходе или серии подходов (например: «первый подход 12 раз» или «второй подход 14 раз, вес 10.5 кг»):\n"
+        f"   - Начни с **жирной фиксации результата** (например: **Зафиксировал: Махи гантелями в стороны (10.5 кг) — Подход 2: 14 повторений (за 2 подхода: 12 + 14 = 26 повт.)!**).\n"
+        f"   - Напиши 1–2 тёплых, живых предложения: похвали темп/технику, подскажи отдых (60–75 сек) и настрой на следующий подход — БЕЗ длинных нумерованных списков на 5–6 пунктов!\n"
+        f"3. Полный нумерованный список всей тренировки с разбивкой по подходам и суммарным тоннажем выводи ТОЛЬКО когда атлет сам попросит подвести итог, показать черновик или завершить тренировку.\n"
+        f"4. Если атлет описывает упражнение своими словами без названия — сам определи правильное упражнение и предложи рабочие подходы. Если поправляет название — исправь ТОЛЬКО его.\n"
+        f"5. В самом конце ответа отдельной строкой прикрепи актуальный список СТРОГО УЖЕ ВЫПОЛНЕННЫХ сетов текущей тренировки (1 объект = 1 выполненный подход, ничего не выдумывая вперёд!) в теге "
         f"[DRAFT_JSON][{{\"exercise_name\": \"Название\", \"sets\": 1, \"reps\": 12, \"weight\": 10.5}}][/DRAFT_JSON]. "
-        f"Никогда не пиши тег [DRAFT_JSON] вместо текста после двоеточия!\n"
-        f"- Инвентарь дома: ТОЛЬКО гантели, наклонная скамья, турник, брусья и фитнес-резинки (НИКАКИХ блочных тренажёров и тяг за голову!). Береги поясницу, плечи, колени и локти."
+        f"Если новых выполненных подходов в сообщении нет — тег [DRAFT_JSON] не пиши.\n"
+        f"6. Инвентарь дома: ТОЛЬКО гантели, наклонная скамья, турник, брусья и фитнес-резинки (НИКАКИХ блочных тренажёров и тяг за голову!). Береги поясницу, плечи, колени и локти."
     )
 
     messages = [{"role": "system", "content": system_prompt}]
@@ -906,7 +904,6 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
     llm_raw = _call_gigachat_llm(messages)
     if llm_raw:
         m_draft = re.search(r"\[DRAFT_JSON\](.*?)(?:\[/DRAFT_JSON\]|$)", llm_raw, flags=re.DOTALL)
-        clean_d = []
         if m_draft:
             raw_j = m_draft.group(1).strip()
             if raw_j.startswith("[") and not raw_j.endswith("]"):
@@ -916,6 +913,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             try:
                 parsed_d = json.loads(raw_j)
                 if isinstance(parsed_d, list) and parsed_d:
+                    clean_d = []
                     for it in parsed_d:
                         raw_ex = str(it.get("exercise_name", "")).strip()
                         ex_n = _match_catalog_exercise(raw_ex, db) or raw_ex
@@ -935,14 +933,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         llm_cleaned = re.sub(r"\[DRAFT_JSON\].*", "", llm_raw, flags=re.DOTALL).strip()
         _extract_and_store_plan(user.id, llm_cleaned, db, target_date)
         reply = llm_cleaned
-
-        if clean_d and not re.search(r"(?:^|\n)\s*1\.\s+", reply):
-            d_lines, d_sets, d_ton = _format_draft_lines(clean_d)
-            ton_str = f" · тоннаж **{round(d_ton)} кг**" if d_ton > 0 else ""
-            reply += "\n\n" + "\n".join(d_lines) + f"\n\nИтого: **{d_sets} подх.**{ton_str}"
-        elif reply.endswith(":"):
-            reply = reply[:-1] + "."
-        elif reply.endswith(":"):
+        if reply.endswith(":"):
             reply = reply[:-1] + "."
 
         append_session_memory(user.id, "user", clean_msg)
@@ -952,13 +943,6 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "updated_weight_kg": None, "suggested_plan": None, "target_date": None
         }
 
-    fallback_reply = f"{first_name}, я на связи! Расскажи, как идёт тренировка, или диктуй подходы — всё зафиксирую."
-    append_session_memory(user.id, "user", clean_msg)
-    append_session_memory(user.id, "assistant", fallback_reply)
-    return {
-        "reply": fallback_reply, "mode": "chat", "workout_entry": None,
-        "updated_weight_kg": None, "suggested_plan": None, "target_date": None
-    }
 
 
 
