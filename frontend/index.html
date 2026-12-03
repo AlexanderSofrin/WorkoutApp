@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0f19">
     <link rel="manifest" href="manifest.json">
     <title>Workout Vault</title>
-    <link rel="stylesheet" href="style.css?v=77">
+    <link rel="stylesheet" href="style.css?v=78">
     <style>
 
         @media (min-width: 768px) {
@@ -111,32 +111,73 @@
             </button>
         </nav>
 
-        <!-- ВКЛАДКА 1: ГЛАВНАЯ И ПИТАНИЕ -->
+                <!-- ВКЛАДКА 1: ГЛАВНАЯ И ПИТАНИЕ -->
         <section id="tab-home">
+            <style>
+                .wv-card-scene { perspective: 1100px; margin-bottom: 14px; cursor: pointer; user-select: none; }
+                .wv-card-inner { position: relative; width: 100%; height: 158px; transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1); transform-style: preserve-3d; }
+                .wv-card-scene.flipped .wv-card-inner { transform: rotateY(180deg); }
+                .wv-card-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 18px; padding: 14px 16px; border: 1px solid rgba(192, 132, 252, 0.5); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55); overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; }
+                .wv-card-front { background: radial-gradient(circle at 85% 20%, rgba(168,85,247,0.28), transparent 55%), radial-gradient(circle at 15% 85%, rgba(0,255,136,0.16), transparent 50%), linear-gradient(135deg, #13182e 0%, #090d16 100%); }
+                .wv-card-back { background: linear-gradient(135deg, #0f172a 0%, #090d16 100%); transform: rotateY(180deg); border-color: rgba(0, 255, 136, 0.55); }
+            </style>
+
+            <div id="wvClubCardScene" class="wv-card-scene" onclick="this.classList.toggle('flipped')" title="Нажми, чтобы перевернуть карту">
+                <div class="wv-card-inner">
+                    <!-- ЛИЦЕВАЯ СТОРОНА КАРТЫ -->
+                    <div class="wv-card-face wv-card-front">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="font-size:10px; font-weight:800; letter-spacing:2px; color:#c084fc;">CLUB PASS • TITANIUM</span>
+                            <span style="font-size:10.5px; color:#94a3b8; background:rgba(15,23,42,0.75); border:1px solid #334155; padding:2px 8px; border-radius:8px;">↻ Штрих-код</span>
+                        </div>
+                        <div style="display:flex; align-items:center; justify-content:center; gap:12px; my-auto;">
+                            <svg viewBox="0 0 64 72" fill="none" style="width:46px; height:52px; filter:drop-shadow(0 0 10px rgba(192,132,252,0.5));">
+                                <defs><linearGradient id="wvCardCrest" x1="6" y1="4" x2="58" y2="68" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#c084fc"/><stop offset="50%" stop-color="#8b5cf6"/><stop offset="100%" stop-color="#00ff88"/></linearGradient></defs>
+                                <path d="M32 3 L58 14 L54 46 L32 68 L10 46 L6 14 Z" fill="rgba(168,85,247,0.16)" stroke="url(#wvCardCrest)" stroke-width="2.6"/>
+                                <path d="M16 22 L22 22 L27 36 L32 25 L37 36 L42 22 L48 22 L40 43 L36 43 L32 34 L28 43 L24 43 Z" fill="url(#wvCardCrest)"/>
+                                <path d="M24 46 L29 46 L32 54 L35 46 L40 46 L32 61 Z" fill="url(#wvCardCrest)"/>
+                            </svg>
+                            <div>
+                                <div style="font-size:17px; font-weight:900; letter-spacing:2.4px; color:#f8fafc;">WORKOUT VAULT</div>
+                                <div id="clubCardHolderName" style="font-size:11.5px; color:#00ff88; font-weight:700; letter-spacing:0.6px; margin-top:2px;">АЛЕКСАНДР • АТЛЕТ</div>
+                            </div>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; font-size:10px; color:#64748b; letter-spacing:1.2px;">
+                            <span id="clubCardMemberCode">ID: WV-0001-2026</span>
+                            <span style="color:#a3e635; font-weight:700;">ACTIVE PASS</span>
+                        </div>
+                    </div>
+
+                    <!-- ОБОРОТНАЯ СТОРОНА СО ШТРИХ-КОДОМ ДЛЯ ТУРНИКЕТА -->
+                    <div class="wv-card-face wv-card-back">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="font-size:10px; font-weight:800; letter-spacing:1.6px; color:#00ff88;">ПРОПУСК В КЛУБ • SCANNER</span>
+                            <span style="font-size:10.5px; color:#94a3b8;">↻ Назад</span>
+                        </div>
+                        <div style="background:#f8fafc; border-radius:10px; padding:8px 14px 6px; text-align:center; box-shadow:inset 0 0 0 1px #cbd5e1;">
+                            <div id="clubBarcodeSvgBox" style="height:44px; display:flex; align-items:center; justify-content:center;"></div>
+                            <div id="clubBarcodeNumberText" style="font-family:monospace; font-size:12px; font-weight:800; letter-spacing:2.5px; color:#0f172a; margin-top:3px;">WV-0001-2026</div>
+                        </div>
+                        <div style="font-size:10px; color:#94a3b8; text-align:center;">Поднеси экран к сканеру турникета фитнес-клуба</div>
+                    </div>
+                </div>
+            </div>
             <div class="card" style="border-left: 4px solid #a855f7; margin-bottom: 14px;">
-                <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-bottom:10px;">
-                    <div class="stat-box" onclick="openGoalModal()"
-                         style="border-color:#a855f7; cursor:pointer; position:relative;">
+                <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;">
+                    <div class="stat-box" onclick="openGoalModal()" style="border-color:#a855f7; cursor:pointer; position:relative;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
                             <div class="stat-label" style="margin:0;">Главная цель</div>
                             <span style="font-size:11px; color:#c084fc; background:rgba(168,85,247,0.16); padding:1px 6px; border-radius:6px;">⚙️</span>
                         </div>
-                        <div id="mainGoalTitle" class="stat-val"
-                             style="color:#c084fc; font-size:15px; line-height:1.25; margin-top:4px;">Плавный набор
-                            массы
-                        </div>
-                        <div id="mainGoalSub" class="stat-sub" style="color:#e2e8f0; font-weight:600;">Цель: 70.0 кг
-                        </div>
-
+                        <div id="mainGoalTitle" class="stat-val" style="color:#c084fc; font-size:15px; line-height:1.25; margin-top:4px;">Плавный набор массы</div>
+                        <div id="mainGoalSub" class="stat-sub" style="color:#e2e8f0; font-weight:600;">Цель: 70.0 кг</div>
                     </div>
 
                     <div class="stat-box" style="border-color:#38bdf8;">
                         <div class="stat-label">Средний расход</div>
                         <div id="heroDailyBurnVal" class="stat-val" style="color:#38bdf8; font-size:18px;">— ккал</div>
                         <div id="heroKcalTargetSub" class="stat-sub">Цель: — ккал/день</div>
-                        <div id="heroWeeklyRateSub" class="stat-sub" style="color:#34d399; font-weight:700;">Темп: +0.22
-                            кг/нед
-                        </div>
+                        <div id="heroWeeklyRateSub" class="stat-sub" style="color:#34d399; font-weight:700;">Темп: +0.22 кг/нед</div>
                     </div>
 
                     <div class="stat-box" style="border-color:#34d399;">
@@ -144,58 +185,21 @@
                         <div id="weeklyStreakVal" class="stat-val" style="color:#34d399; font-size:18px;">0 / 4</div>
                         <div id="weeklyStreakSub" class="stat-sub">Тренировок за 7 дней</div>
                     </div>
-                    <div class="stat-box" onclick="openWeightModal()"
-                         style="background:linear-gradient(135deg, #171c36 0%, #0c1021 100%); border:1px solid rgba(168,85,247,0.5); box-shadow:0 4px 18px rgba(168,85,247,0.14); cursor:pointer; display:flex; flex-direction:column; justify-content:space-between;">
+
+                    <div class="stat-box" onclick="openWeightModal()" style="background:linear-gradient(135deg, #171c36 0%, #0c1021 100%); border:1px solid rgba(168,85,247,0.5); box-shadow:0 4px 18px rgba(168,85,247,0.14); cursor:pointer; display:flex; flex-direction:column; justify-content:space-between;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                             <div class="stat-label" style="color:#c084fc; margin:0;">Зелёный коридор</div>
-                            <span id="heroTrendArrowBox"
-                                  style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:9px; background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.55); color:#34d399; font-size:16px; font-weight:900; box-shadow:0 0 12px rgba(52,211,153,0.35);">↗</span>
+                            <span id="heroTrendArrowBox" style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:9px; background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.55); color:#34d399; font-size:16px; font-weight:900; box-shadow:0 0 12px rgba(52,211,153,0.35);">↗</span>
                         </div>
-                        <div id="heroCorridorRange" class="stat-val"
-                             style="color:#34d399; font-size:16px; margin-top:4px;">66.5 – 67.5 кг
-                        </div>
+                        <div id="heroCorridorRange" class="stat-val" style="color:#34d399; font-size:16px; margin-top:4px;">66.5 – 67.5 кг</div>
                         <div id="heroCurrentWeightInfo" class="stat-sub" style="color:#e2e8f0;">Сейчас: 67.0 кг</div>
                     </div>
-
-                </div>
-                <div id="dailyQuoteBox"
-                     style="background:#0f172a; border:1px solid #1e293b; border-radius:10px; padding:9px 12px; font-size:12px; color:#cbd5e1; font-style:italic;">
-                    «Сила не приходит от побед. Твоя борьба развивает твою силу». — Арнольд Шварценеггер
-                </div>
-            </div>
-            <div class="card card-shield">
-                <div style="margin-bottom:10px;">
-                    <div style="font-size:11px; color:#34d399; font-weight:700; text-transform:uppercase;">Совет
-                        наставника на сегодня
-                    </div>
-                    <h2 id="protocolTitle" style="font-size:19px; margin-top:2px;">Загрузка...</h2>
-                </div>
-                <p id="mentorMessage" style="font-size:14px; color:#e2e8f0; margin-bottom:6px;"></p>
-                <p id="personalizedTone" style="font-size:12px; color:#38bdf8; margin-bottom:12px;"></p>
-                <div class="grid-4">
-                    <div class="stat-box">
-                        <div class="stat-label">Микрошаг дня</div>
-                        <div id="microStep"
-                             style="font-size:12px; color:#6ee7b7; margin-top:4px; font-weight:600;"></div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-label">Накопленный тоннаж</div>
-                        <div id="totalTonnage" class="stat-val" style="color:#38bdf8;">0 кг</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-label">Тренировок в базе</div>
-                        <div id="totalRecords" class="stat-val">0</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-label">Всего повторений</div>
-                        <div id="totalReps" class="stat-val" style="color:#fbbf24;">0</div>
-                    </div>
                 </div>
             </div>
 
-            <div class="card">
+            <div class="card" style="border-left: 4px solid #fbbf24; margin-bottom: 14px;">
                 <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
-                    <h2 style="font-size:18px; color:#fbbf24;">Энергия и Питание (PostgreSQL)</h2>
+                    <h2 style="font-size:18px; color:#fbbf24;">Энергия и Питание</h2>
                     <span id="goalLabel" class="badge" style="background:rgba(251,191,36,0.15); color:#fcd34d;"></span>
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;">
@@ -217,10 +221,26 @@
                     </div>
                     <div id="sampleMenuList"></div>
                 </div>
-                <p id="scheduleCoachTip"
-                   style="font-size:12px; color:#cbd5e1; background:#0f172a; padding:10px 12px; border-radius:10px; margin-top:12px;"></p>
+                <p id="scheduleCoachTip" style="font-size:12px; color:#cbd5e1; background:#0f172a; padding:10px 12px; border-radius:10px; margin-top:12px;"></p>
+            </div>
+
+            <div class="card card-shield" style="border-left: 4px solid #38bdf8;">
+                <div style="margin-bottom:8px;">
+                    <div style="font-size:11px; color:#38bdf8; font-weight:700; text-transform:uppercase; letter-spacing:1px;">Цитата и настрой дня</div>
+                    <h2 id="protocolTitle" style="font-size:18px; margin-top:2px;">Загрузка...</h2>
+                </div>
+                <div id="dailyQuoteBox" style="background:#090d16; border:1px solid #1e293b; border-radius:10px; padding:10px 12px; font-size:13px; color:#f1f5f9; font-style:italic; margin-bottom:10px; line-height:1.45;">
+                    «Сила не приходит от побед. Твоя борьба развивает твою силу». — Арнольд Шварценеггер
+                </div>
+                <p id="mentorMessage" style="font-size:13.5px; color:#cbd5e1; margin-bottom:6px;"></p>
+                <p id="personalizedTone" style="font-size:12px; color:#38bdf8; margin-bottom:10px;"></p>
+                <div class="stat-box" style="border-color:rgba(52,211,153,0.35);">
+                    <div class="stat-label">Микрошаг дня</div>
+                    <div id="microStep" style="font-size:12.5px; color:#6ee7b7; margin-top:3px; font-weight:600;"></div>
+                </div>
             </div>
         </section>
+
                            <!-- ВКЛАДКА 2: ТРЕНЕРСКАЯ И ПЛАНЕР -->
         <section id="tab-workout" class="hidden" style="position:relative;">
             <style>
@@ -438,6 +458,33 @@
                     </div>
                 </div>
             </div>
+                <div class="card" style="margin-bottom: 0; padding: 12px 14px;">
+                    <div onclick="const b=document.getElementById('vaultStatsAccBody'), a=document.getElementById('vaultStatsAccArrow'); const open=b.style.display==='none'; b.style.display=open?'block':'none'; a.style.transform=open?'rotate(180deg)':'rotate(0deg)';"
+                         style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+                        <div>
+                            <h2 style="font-size:17px; color:#34d399; margin:0;">Общий тоннаж и база</h2>
+                            <span class="stat-sub">Накопленный объём за всё время</span>
+                        </div>
+                        <span id="vaultStatsAccArrow"
+                              style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:9px; background:rgba(52,211,153,0.14); border:1px solid rgba(52,211,153,0.4); color:#34d399; font-size:12px; transition:transform 0.2s;">▼</span>
+                    </div>
+                    <div id="vaultStatsAccBody" style="display:none; margin-top:10px; border-top:1px solid #1e293b; padding-top:10px;">
+                        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
+                            <div class="stat-box">
+                                <div class="stat-label">Тренировок</div>
+                                <div id="totalRecords" class="stat-val" style="font-size:16px;">0</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-label">Тоннаж</div>
+                                <div id="totalTonnage" class="stat-val" style="color:#38bdf8; font-size:16px;">0 кг</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-label">Повторений</div>
+                                <div id="totalReps" class="stat-val" style="color:#fbbf24; font-size:16px;">0</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
 
                         <div class="grid-main">
@@ -828,7 +875,7 @@
     </div>
 </div>
 
-<script src="app.js?v=77"></script>
+<script src="app.js?v=78"></script>
 <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));

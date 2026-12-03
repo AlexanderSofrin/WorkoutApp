@@ -2878,6 +2878,54 @@ async function submitOnboardingWizard() {
     }
 }
 
+const LEGEND_QUOTES_POOL = [
+    "«Сила не приходит от побед. Твоя борьба развивает твою силу». — Арнольд Шварценеггер",
+    "«Железо никогда не врёт. Двести фунтов — это всегда двести фунтов». — Генри Роллинз",
+    "«Стимулируй мышцу, а не уничтожай её. Рост происходит во время восстановления». — Ли Хейни",
+    "«Дисциплина — это решение делать то, чего очень не хочется делать, чтобы достичь того, чего очень хочется достичь». — Джон Максвелл",
+    "«Последние три-четыре повторения — вот что заставляет мышцу расти. Это отделяет чемпиона от всех остальных». — Арнольд Шварценеггер",
+    "«Тяжёлая тренировка должна быть короткой, интенсивной и редкой». — Майк Ментцер",
+    "«Не считай дни — сделай так, чтобы каждый день считался». — Мохаммед Али",
+    "«Успех в зале строится не на одном подвиге, а на сотне спокойных, системных тренировок». — Дориан Йейтс",
+    "«Терпение и постоянство побеждают любую генетику». — Фрэнк Зейн",
+    "«Никто не поднимет эту штангу за тебя. Либо ты делаешь шаг к грифу, либо остаёшься там же». — Том Платц",
+    "«Тело достигает всего, во что верит разум». — Наполеон Хилл",
+    "«Самая тяжёлая тренировка — та, на которую ты не пришёл. Всё остальное — просто работа». — Ронни Колеман"
+];
+
+function _initClubCardAndDailyQuote() {
+    const qBox = document.getElementById("dailyQuoteBox");
+    if (qBox) {
+        const dayIndex = Math.floor(Date.now() / 86400000) % LEGEND_QUOTES_POOL.length;
+        qBox.textContent = LEGEND_QUOTES_POOL[dayIndex];
+    }
+    const rawUser = (document.getElementById("profileModalName")?.textContent || localStorage.getItem("wv_username") || "ATLETE").trim();
+    let hash = 0;
+    for (let i = 0; i < rawUser.length; i++) hash = ((hash << 5) - hash) + rawUser.charCodeAt(i);
+    const numId = String(Math.abs(hash % 8999) + 1001);
+    const codeStr = `WV-${numId}-2026`;
+
+    const holderEl = document.getElementById("clubCardHolderName");
+    if (holderEl) holderEl.textContent = `${rawUser.toUpperCase()} • АТЛЕТ`;
+    const metaEl = document.getElementById("clubCardMemberCode");
+    if (metaEl) metaEl.textContent = `ID: ${codeStr}`;
+    const numEl = document.getElementById("clubBarcodeNumberText");
+    if (numEl) numEl.textContent = codeStr;
+
+    const svgBox = document.getElementById("clubBarcodeSvgBox");
+    if (svgBox) {
+        let bars = "";
+        let x = 2;
+        const seedStr = codeStr + rawUser;
+        for (let i = 0; i < 46; i++) {
+            const code = seedStr.charCodeAt(i % seedStr.length) + i * 7;
+            const w = (code % 3 === 0) ? 3 : ((code % 2 === 0) ? 2 : 1);
+            if (i % 2 === 0) bars += `<rect x="${x}" y="0" width="${w}" height="42" fill="#0f172a"/>`;
+            x += w + 1.5;
+        }
+        svgBox.innerHTML = `<svg viewBox="0 0 ${Math.ceil(x)} 42" style="height:42px; max-width:100%;">${bars}</svg>`;
+    }
+}
 
 
 function initV49Modules() {
