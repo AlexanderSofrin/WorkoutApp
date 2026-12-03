@@ -38,6 +38,13 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Workout Vault Enterprise API", version="2.2.0", lifespan=lifespan)
 app.mount("/app", StaticFiles(directory="frontend", html=True), name="frontend")
+@app.middleware("http")
+async def disable_frontend_cache(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/app"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
 
 
 
