@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0f19">
     <link rel="manifest" href="manifest.json">
     <title>Workout Vault</title>
-    <link rel="stylesheet" href="style.css?v=75">
+    <link rel="stylesheet" href="style.css?v=76">
     <style>
 
         @media (min-width: 768px) {
@@ -368,7 +368,8 @@
                     <span id="unifiedLibArrow" style="position:relative; z-index:1; display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; clip-path:polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%); background:linear-gradient(135deg, rgba(168,85,247,0.28), rgba(163,230,53,0.18)); border:1px solid rgba(192,132,252,0.55); color:#f8fafc; font-size:13px; font-weight:900; transition:transform 0.22s;">▼</span>
                 </div>
                 <div id="unifiedLibBody" style="display:none; padding:12px 14px 14px; border-top:1px solid rgba(168,85,247,0.3);">
-                    <input id="quickSearchInput" type="text" placeholder="Поиск: жим, подтягивания, присед, махи..." oninput="handleQuickSearch(this.value)">
+                    <input id="quickSearchInput" type="text" placeholder="Поиск: жим, подтягивания, штанга, блок, турник..." oninput="handleQuickSearch(this.value); renderUnifiedLibrary();">
+
                     <div id="quickAutocompleteList" class="autocomplete-box hidden"></div>
                     <div class="checks" style="margin:8px 0;">
                         <label><input id="safeBack" type="checkbox" checked onchange="renderUnifiedLibrary()"> Поясница</label>
@@ -827,7 +828,7 @@
     </div>
 </div>
 
-<script src="app.js?v=75"></script>
+<script src="app.js?v=76"></script>
 <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));

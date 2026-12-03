@@ -803,6 +803,9 @@ async function loadExercisesCatalog() {
     const d = await res.json();
     allExercisesCatalog = d.exercises || [];
     renderQuickChips();
+    renderUnifiedLibrary();
+}
+
 }
 
 function renderQuickChips() {
@@ -1601,11 +1604,47 @@ function toggleUnifiedLibrary() {
     if (isClosed) renderUnifiedLibrary();
 }
 
-function _buildExerciseMotionSvg(group) {
+function _buildExerciseMotionSvg(group, name = "", equipment = "") {
     const colorMap = { "Грудь": "#c084fc", "Спина": "#38bdf8", "Ноги": "#34d399", "Дельты": "#fbbf24", "Руки": "#f472b6", "Пресс": "#22d3ee" };
     const accent = colorMap[group] || "#38bdf8";
+    const low = (name + " " + equipment).toLowerCase();
 
-    if (group === "Грудь" || group === "Дельты") {
+    if (low.includes("сведен") || low.includes("развод") || low.includes("кроссовер") || low.includes("бабочк")) {
+        return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
+            <circle cx="80" cy="56" r="7" fill="${accent}" opacity="0.85"/>
+            <line x1="40" y1="68" x2="120" y2="68" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+            <g transform="translate(68,54)">
+                <animateTransform attributeName="transform" type="rotate" values="-55; -12; -55" dur="2.5s" repeatCount="indefinite" additive="sum"/>
+                <line x1="0" y1="0" x2="-34" y2="0" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="-36" cy="0" r="4.5" fill="${accent}"/>
+            </g>
+            <g transform="translate(92,54)">
+                <animateTransform attributeName="transform" type="rotate" values="55; 12; 55" dur="2.5s" repeatCount="indefinite" additive="sum"/>
+                <line x1="0" y1="0" x2="34" y2="0" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="36" cy="0" r="4.5" fill="${accent}"/>
+            </g>
+            <text x="80" y="13" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Локти мягкие (150°) · Прожим в центре</text>
+        </svg>`;
+    }
+
+    if (low.includes("мах") || low.includes("отведен")) {
+        return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
+            <circle cx="80" cy="22" r="6.5" fill="${accent}"/>
+            <line x1="80" y1="30" x2="80" y2="64" stroke="#64748b" stroke-width="5" stroke-linecap="round"/>
+            <g transform="translate(72,34)">
+                <animateTransform attributeName="transform" type="rotate" values="-75; 0; -75" dur="2.4s" repeatCount="indefinite" additive="sum"/>
+                <line x1="0" y1="0" x2="-34" y2="0" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="-36" cy="0" r="4.5" fill="${accent}"/>
+            </g>
+            <g transform="translate(88,34)">
+                <animateTransform attributeName="transform" type="rotate" values="75; 0; 75" dur="2.4s" repeatCount="indefinite" additive="sum"/>
+                <line x1="0" y1="0" x2="34" y2="0" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="36" cy="0" r="4.5" fill="${accent}"/>
+            </g>
+            <text x="80" y="79" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Подъём до уровня плеч · Без рывка</text>
+        </svg>`;
+    }
+    if (group === "Грудь" || group === "Дельты" || low.includes("жим") || low.includes("брусь") || low.includes("отжиман")) {
         return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
             <line x1="25" y1="68" x2="135" y2="68" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
             <circle cx="80" cy="54" r="7" fill="${accent}" opacity="0.85"/>
@@ -1614,9 +1653,23 @@ function _buildExerciseMotionSvg(group) {
                 <rect x="30" y="28" width="6" height="16" rx="2" fill="${accent}"/>
                 <rect x="124" y="28" width="6" height="16" rx="2" fill="${accent}"/>
             </g>
-            <text x="80" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Выдох на усилии вверх ↑</text>
+            <text x="80" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Выдох на усилии вверх ↑ · Лопатки сведены</text>
         </svg>`;
     }
+
+    if (group === "Спина" && (low.includes("наклон") || low.includes("пояс") || low.includes("нижн") || low.includes("горизонт") || low.includes("т-гриф"))) {
+        return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
+            <line x1="24" y1="68" x2="136" y2="68" stroke="#334155" stroke-width="3"/>
+            <circle cx="52" cy="30" r="6.5" fill="${accent}"/>
+            <line x1="56" y1="35" x2="96" y2="48" stroke="#64748b" stroke-width="5" stroke-linecap="round"/>
+            <g><animateTransform attributeName="transform" type="translate" values="0,12; 0,-6; 0,12" dur="2.4s" repeatCount="indefinite"/>
+                <line x1="68" y1="40" x2="68" y2="56" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="68" cy="58" r="5" fill="${accent}"/>
+            </g>
+            <text x="80" y="13" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Спина ровная · Тяга локтем к поясу</text>
+        </svg>`;
+    }
+
     if (group === "Спина") {
         return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
             <line x1="24" y1="18" x2="136" y2="18" stroke="#64748b" stroke-width="3.5" stroke-linecap="round"/>
@@ -1625,9 +1678,22 @@ function _buildExerciseMotionSvg(group) {
                 <path d="M56 18 L66 44 L94 44 L104 18" fill="none" stroke="#f8fafc" stroke-width="2.5" stroke-linejoin="round"/>
                 <line x1="80" y1="43" x2="80" y2="66" stroke="${accent}" stroke-width="4" stroke-linecap="round"/>
             </g>
-            <text x="80" y="79" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Своди лопатки · Локти вниз ↓</text>
+            <text x="80" y="79" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Своди лопатки · Локти строго вниз ↓</text>
         </svg>`;
     }
+    if (group === "Ноги" && (low.includes("разгибан") || low.includes("сгибан") || low.includes("носк") || low.includes("икр"))) {
+        return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
+            <polyline points="46,24 46,50 78,50" fill="none" stroke="#64748b" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="46" cy="17" r="6" fill="${accent}"/>
+            <g transform="translate(78,50)">
+                <animateTransform attributeName="transform" type="rotate" values="75; 5; 75" dur="2.4s" repeatCount="indefinite" additive="sum"/>
+                <line x1="0" y1="0" x2="32" y2="0" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="34" cy="0" r="5" fill="${accent}"/>
+            </g>
+            <text x="80" y="79" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Плавная амплитуда · Пауза в пике</text>
+        </svg>`;
+    }
+
     if (group === "Ноги") {
         return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
             <line x1="30" y1="74" x2="130" y2="74" stroke="#334155" stroke-width="3"/>
@@ -1636,80 +1702,125 @@ function _buildExerciseMotionSvg(group) {
                 <line x1="52" y1="32" x2="108" y2="32" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
                 <polyline points="80,29 80,48 66,60 72,73" fill="none" stroke="${accent}" stroke-width="3" stroke-linejoin="round"/>
             </g>
-            <text x="80" y="12" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Спина ровная · Упор в пятки</text>
+            <text x="80" y="12" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Спина ровная · Колени по носкам</text>
         </svg>`;
     }
+
+    if (group === "Руки" && (low.includes("трицепс") || low.includes("разгибан") || low.includes("француз") || low.includes("узким"))) {
+        return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
+            <circle cx="58" cy="22" r="6" fill="${accent}" opacity="0.85"/>
+            <line x1="58" y1="28" x2="58" y2="58" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+            <line x1="58" y1="34" x2="68" y2="50" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
+            <g transform="translate(68,50)">
+                <animateTransform attributeName="transform" type="rotate" values="-40; 55; -40" dur="2.4s" repeatCount="indefinite" additive="sum"/>
+                <line x1="0" y1="0" x2="26" y2="0" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="28" cy="0" r="5" fill="${accent}"/>
+            </g>
+            <text x="80" y="78" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Локти прижаты · Полное разгибание</text>
+        </svg>`;
+    }
+
+    if (group === "Руки") {
+        return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
+            <circle cx="58" cy="24" r="6" fill="${accent}" opacity="0.85"/>
+            <line x1="58" y1="30" x2="58" y2="58" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+            <line x1="58" y1="36" x2="66" y2="54" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
+            <g transform="translate(66,54)">
+                <animateTransform attributeName="transform" type="rotate" values="45; -55; 45" dur="2.4s" repeatCount="indefinite" additive="sum"/>
+                <line x1="0" y1="0" x2="26" y2="0" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="28" cy="0" r="5.5" fill="${accent}"/>
+            </g>
+            <text x="80" y="78" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Локоть фиксирован · Без раскачки</text>
+        </svg>`;
+    }
+
     return `<svg viewBox="0 0 160 86" style="width:100%; height:86px; background:#090d16; border-radius:8px; border:1px solid #1e293b;">
-        <circle cx="80" cy="43" r="18" fill="none" stroke="${accent}" stroke-width="2.5" stroke-dasharray="6 4">
-            <animateTransform attributeName="transform" type="rotate" from="0 80 43" to="360 80 43" dur="6s" repeatCount="indefinite"/>
-        </circle>
-        <circle cx="80" cy="43" r="6" fill="${accent}"/>
-        <text x="80" y="77" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Плавный темп · Контроль фаз</text>
+        <line x1="22" y1="66" x2="138" y2="66" stroke="#334155" stroke-width="3.5" stroke-linecap="round"/>
+        <polyline points="82,62 104,46 122,62" fill="none" stroke="#64748b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <g transform="translate(82,62)">
+            <animateTransform attributeName="transform" type="rotate" values="0; 38; 0" dur="2.5s" repeatCount="indefinite" additive="sum"/>
+            <line x1="0" y1="0" x2="-34" y2="0" stroke="#f8fafc" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="-41" cy="0" r="6" fill="${accent}"/>
+        </g>
+        <text x="80" y="14" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="sans-serif">Поясница прижата · Выдох на скручивании</text>
     </svg>`;
 }
+let currentLibraryFilter = "ALL";
 
-let currentGifGroup = "Все";
+function setLibraryFilter(group) {
+    currentLibraryFilter = group;
+    renderUnifiedLibrary();
+}
 
-function renderUnifiedLibrary(group) {
-    if (group) currentGifGroup = group;
-    const tabsEl = document.getElementById("gifCategoryTabs");
-    const gridEl = document.getElementById("exerciseGifLibrary");
-    if (!tabsEl || !gridEl) return;
+function addExerciseToPlanFromCard(name) {
+    addToPlan(name);
+    selectExerciseForForm(name);
+}
 
-    const groups = ["Все", "Грудь", "Спина", "Ноги", "Дельты", "Руки", "Пресс"];
-    tabsEl.innerHTML = groups.map(g =>
-        `<button class="chip-btn" style="${g === currentGifGroup ? 'border-color:#38bdf8; color:#38bdf8; background:rgba(56,189,248,0.15);' : ''}" onclick="renderUnifiedLibrary('${g}')">${g}</button>`
-    ).join("");
+const GROUP_RU_MAP = {
+    "chest": "Грудь",
+    "back": "Спина",
+    "legs": "Ноги",
+    "shoulders": "Дельты",
+    "arms": "Руки",
+    "core": "Пресс"
+};
 
-    const safeBack = document.getElementById("safeBack")?.checked ?? false;
-    const safeKnees = document.getElementById("safeKnees")?.checked ?? false;
-    const safeElbows = document.getElementById("safeElbows")?.checked ?? false;
-    const groupMapRu = { chest: "Грудь", back: "Спина", legs: "Ноги", shoulders: "Дельты", arms: "Руки", core: "Пресс" };
+function renderUnifiedLibrary() {
+    const container = document.getElementById("exerciseGifLibrary");
+    const tabsBox = document.getElementById("gifCategoryTabs");
+    if (!container) return;
 
-    const items = (allExercisesCatalog || [])
-        .filter(ex => {
-            if (safeBack && ex.safe_for_lower_back === false) return false;
-            if (safeKnees && ex.safe_for_knees === false) return false;
-            if (safeElbows && ex.safe_for_elbows === false) return false;
-            const ruG = groupMapRu[ex.muscle_group] || "Все";
-            return currentGifGroup === "Все" || ruG === currentGifGroup;
-        })
-        .map(ex => ({
-            name: ex.name,
-            group: groupMapRu[ex.muscle_group] || "База",
-            equipment: ex.equipment || "Зал / Дом",
-            tip: ex.technique_tips || "Контролируй технику и плавность движения.",
-            mistakes: ex.common_mistakes || ""
-        }));
+    const groups = ["ALL", "chest", "back", "legs", "shoulders", "arms", "core"];
+    if (tabsBox) {
+        tabsBox.innerHTML = groups.map(g => {
+            const label = g === "ALL" ? "Все" : (GROUP_RU_MAP[g] || g);
+            const active = currentLibraryFilter === g;
+            return `<button type="button" class="chip-btn" style="${active ? 'border-color:#a855f7; color:#f3e8ff; background:rgba(168,85,247,0.22);' : ''}" onclick="setLibraryFilter('${g}')">${label}</button>`;
+        }).join("");
+    }
 
-    gridEl.innerHTML = "";
-    if (items.length === 0) {
-        gridEl.innerHTML = `<div style="font-size:12px; color:#94a3b8; grid-column:1/-1;">По выбранным фильтрам суставов упражнений не найдено.</div>`;
+    const query = (document.getElementById("libSearchInput")?.value || document.getElementById("quickSearchInput")?.value || "").trim().toLowerCase();
+
+
+    const filtered = (allExercisesCatalog || []).filter(ex => {
+        const rawGroup = ex.muscle_group || ex.group || "";
+        const equip = ex.equipment || "Зал / Площадка";
+        const matchGroup = currentLibraryFilter === "ALL" || rawGroup === currentLibraryFilter;
+        const matchQuery = !query || (ex.name || "").toLowerCase().includes(query) || equip.toLowerCase().includes(query);
+        return matchGroup && matchQuery;
+    });
+
+    if (filtered.length === 0) {
+        container.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:20px; color:#64748b; font-size:0.88em;">Упражнения не найдены. Попробуй изменить запрос.</div>`;
         return;
     }
 
-    items.forEach(item => {
-        const safeName = item.name.replace(/'/g, "\\'");
-        const card = document.createElement("div");
-        card.style.cssText = "background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:10px; display:flex; flex-direction:column; justify-content:space-between; gap:8px;";
-        card.innerHTML =
-            `<div>` +
-            `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">` +
-            `<span class="badge" style="font-size:10px; background:rgba(56,189,248,0.15); color:#38bdf8;">${item.group}</span>` +
-            `<span style="font-size:10px; color:#94a3b8;">${item.equipment}</span>` +
-            `</div>` +
-            _buildExerciseMotionSvg(item.group) +
-            `<div style="font-size:13px; font-weight:700; color:#e2e8f0; margin:6px 0 4px; cursor:pointer;" onclick="selectExerciseForForm('${safeName}')">${item.name}</div>` +
-            `<details style="font-size:11px; color:#94a3b8;">` +
-            `<summary style="cursor:pointer; color:#38bdf8;">Техника выполнения</summary>` +
-            `<p style="color:#cbd5e1; margin-top:4px; line-height:1.35;">${item.tip}</p>` +
-            (item.mistakes ? `<p style="color:#fb7185; margin-top:3px; line-height:1.35;"><strong>Ошибки:</strong> ${item.mistakes}</p>` : "") +
-            `</details>` +
-            `</div>` +
-            `<button class="btn-primary" style="margin:0; padding:7px; font-size:12px;" onclick="addToPlan('${safeName}')">＋ В план</button>`;
-        gridEl.appendChild(card);
-    });
+    container.innerHTML = filtered.slice(0, 60).map(item => {
+        const rawGroup = item.muscle_group || item.group || "";
+        const gRu = GROUP_RU_MAP[rawGroup] || rawGroup || "Общее";
+        const equip = item.equipment || "Зал / Площадка";
+        const tech = item.technique_tips || item.technique || "Контролируй технику и плавно опускай вес.";
+        const safeName = (item.name || "").replace(/'/g, "\\'");
+        return `<div class="ex-card-item">
+            <div class="ex-card-top">
+                <span class="ex-badge-group">${gRu}</span>
+                <span class="ex-badge-equip">${equip}</span>
+            </div>
+            ${_buildExerciseMotionSvg(gRu, item.name, equip)}
+            <div class="ex-card-title">${item.name}</div>
+            <details class="ex-tech-details">
+                <summary class="ex-tech-summary">Техника выполнения</summary>
+                <div class="ex-tech-body">${tech}</div>
+            </details>
+            <button type="button" class="btn-ex-add" onclick="addExerciseToPlanFromCard('${safeName}')">+ В план</button>
+        </div>`;
+    }).join("") + (filtered.length > 60 ? `<div style="grid-column:1/-1; text-align:center; padding:10px; color:#94a3b8; font-size:0.8em;">Показаны первые 60 из ${filtered.length}. Уточни поиск сверху ↑</div>` : "");
 }
+
+
+
+
 
 // === УПРАВЛЕНИЕ ЦЕЛЬЮ, АНКЕТОЙ И ПРОФИЛЕМ (v50) ===
 let _wvProfile = JSON.parse(localStorage.getItem("wv_profile_v49") || '{"age":41,"height":176,"weight":67.0,"targetWeight":70.0,"activity":1.55}');

@@ -165,6 +165,14 @@ def init_db():
             db.add_all(starter_exercises)
             db.commit()
 
+        try:
+            from import_catalog import run_import
+            run_import()
+        except Exception as e:
+            print(f"[CATALOG SYNC]: {e}")
+
+
+
         # 2. Настраиваем реальные bcrypt-пароли для основных аккаунтов (id=1 и id=2)
         alex_pass = os.getenv("ALEX_PASSWORD", "alex2026")
         wife_pass = os.getenv("WIFE_PASSWORD", "wife2026")
