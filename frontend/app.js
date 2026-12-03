@@ -806,7 +806,7 @@ async function loadExercisesCatalog() {
     renderUnifiedLibrary();
 }
 
-}
+
 
 function renderQuickChips() {
     const row = document.getElementById("quickChipsRow");
