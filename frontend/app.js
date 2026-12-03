@@ -1177,11 +1177,54 @@ async function loadNutrition() {
 }
 
 
+let activeMenuVariant = 1;
+
+function setMenuVariant(v) {
+    activeMenuVariant = v;
+    const b1 = document.getElementById("menuVar1Btn");
+    const b2 = document.getElementById("menuVar2Btn");
+    if (b1 && b2) {
+        b1.style.borderColor = v === 1 ? "#fbbf24" : "#334155";
+        b1.style.background = v === 1 ? "rgba(251,191,36,0.2)" : "#0f172a";
+        b1.style.color = v === 1 ? "#fef3c7" : "#94a3b8";
+        b2.style.borderColor = v === 2 ? "#fbbf24" : "#334155";
+        b2.style.background = v === 2 ? "rgba(251,191,36,0.2)" : "#0f172a";
+        b2.style.color = v === 2 ? "#fef3c7" : "#94a3b8";
+    }
+    renderSampleMenu();
+}
+
 function renderSampleMenu() {
     const list = document.getElementById("sampleMenuList");
-    if (!list || !currentNutritionPlan) return;
+    if (!list) return;
+
+    const dir = _wvGoalState?.direction || "bulk";
+    const step = _wvGoalState?.intensity || 1;
+    const m = _computeGoalMetrics(dir, step);
+    const kcal = m.kcal || 2400;
+    const ratio = kcal / 2000.0;
+
+    const oatsCooked = Math.max(Math.round((200 * ratio) / 10) * 10, 130);
+    const riceCooked = Math.max(Math.round((220 * ratio) / 10) * 10, 140);
+    const pastaCooked = Math.max(Math.round((210 * ratio) / 10) * 10, 140);
+    const potatoCooked = Math.max(Math.round((250 * ratio) / 10) * 10, 160);
+    const meatCooked = Math.max(Math.round((160 * ratio) / 10) * 10, 110);
+    const curdG = Math.max(Math.round((180 * ratio) / 10) * 10, 120);
+
+    const dynamicMenu = activeMenuVariant === 2 ? [
+        { meal: "Завтрак", kcal: Math.round(kcal * 0.27), items: `Омлет из 3 яиц с зеленью + 2 тоста из цельнозернового хлеба + банан` },
+        { meal: "Обед", kcal: Math.round(kcal * 0.35), items: `Макароны твёрдых сортов (${pastaCooked} г готовых) + филе индейки/курицы (${meatCooked} г) + овощи` },
+        { meal: "Полдник", kcal: Math.round(kcal * 0.16), items: `Греческий йогурт или кефир (250 мл) + протеиновый батончик или орехи` },
+        { meal: "Ужин", kcal: Math.round(kcal * 0.22), items: `Куриное филе или рыба (${Math.max(meatCooked - 15, 100)} г) + отварной/запечённый картофель (${potatoCooked} г готового)` }
+    ] : [
+        { meal: "Завтрак", kcal: Math.round(kcal * 0.27), items: `Готовая овсяная каша (${oatsCooked} г варёной) + 3 варёных яйца + ягоды или орехи` },
+        { meal: "Обед", kcal: Math.round(kcal * 0.35), items: `Отварной рис или гречка (${riceCooked} г готовой крупы) + куриная грудка (${meatCooked} г) + салат` },
+        { meal: "Полдник", kcal: Math.round(kcal * 0.16), items: `Творог 5% (${curdG} г) или протеиновый коктейль + банан / яблоко` },
+        { meal: "Ужин", kcal: Math.round(kcal * 0.22), items: `Запечённая рыба или нежирная говядина (${Math.max(meatCooked - 15, 100)} г) + тушёные овощи` }
+    ];
+
     list.innerHTML = "";
-    currentNutritionPlan.sample_daily_menu.forEach((m, idx) => {
+    dynamicMenu.forEach((item, idx) => {
         const isDone = checkedMealsSet.has(idx);
         const row = document.createElement("div");
         row.className = "meal-row" + (isDone ? " done" : "");
@@ -1190,12 +1233,13 @@ function renderSampleMenu() {
         row.innerHTML =
             `<div style="display:flex; align-items:center; gap:10px;">` +
             `<input type="checkbox" ${isDone ? "checked" : ""} style="width:18px; height:18px; pointer-events:none;">` +
-            `<div><strong style="color:#e2e8f0; font-size:13px;">${m.meal}</strong><div style="font-size:12px; color:#94a3b8;">${m.items}</div></div>` +
+            `<div><strong style="color:#e2e8f0; font-size:13px;">${item.meal}</strong><div style="font-size:12px; color:#94a3b8;">${item.items}</div></div>` +
             `</div>` +
-            `<span class="badge" style="white-space:nowrap;">${m.kcal} ккал</span>`;
+            `<span class="badge" style="white-space:nowrap;">${item.kcal} ккал</span>`;
         list.appendChild(row);
     });
 }
+
 
 async function toggleMealDone(idx) {
     if (checkedMealsSet.has(idx)) checkedMealsSet.delete(idx);
@@ -1988,6 +2032,7 @@ function saveGoalSettings() {
     _wvGoalState = { direction: dir, intensity: step, prevDirection: dir, targetKcal: m.kcal };
     localStorage.setItem("wv_goal_state", JSON.stringify(_wvGoalState));
     _syncGoalCardsUI();
+    renderSampleMenu();
     closeGoalModal();
     renderWeightTerminal();
 }
@@ -2930,6 +2975,7 @@ function _initClubCardAndDailyQuote() {
 
 function initV49Modules() {
     _syncAvatarUI();
+    _initClubCardAndDailyQuote();
     _syncGoalCardsUI();
     renderWeightTerminal();
     checkAndOpenOnboarding();

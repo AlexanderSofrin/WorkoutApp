@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0f19">
     <link rel="manifest" href="manifest.json">
     <title>Workout Vault</title>
-    <link rel="stylesheet" href="style.css?v=78">
+    <link rel="stylesheet" href="style.css?v=79">
     <style>
 
         @media (min-width: 768px) {
@@ -197,49 +197,66 @@
                 </div>
             </div>
 
-            <div class="card" style="border-left: 4px solid #fbbf24; margin-bottom: 14px;">
-                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
-                    <h2 style="font-size:18px; color:#fbbf24;">Энергия и Питание</h2>
-                    <span id="goalLabel" class="badge" style="background:rgba(251,191,36,0.15); color:#fcd34d;"></span>
-                </div>
-                <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;">
-                    <div class="stat-box">
-                        <div class="stat-label">Б / Ж / У (ориентир)</div>
-                        <div id="macrosInfo" class="stat-val" style="color:#34d399; font-size:16px;">—</div>
-                        <div id="kcalShiftInfo" class="stat-sub"></div>
+                        <div class="card" style="border-left: 4px solid #fbbf24; margin-bottom: 14px; padding: 0; overflow: hidden;">
+                <div onclick="const b=document.getElementById('nutritionAccBody'), a=document.getElementById('nutritionAccArrow'); const open=b.style.display==='none'; b.style.display=open?'block':'none'; a.style.transform=open?'rotate(180deg)':'rotate(0deg)';"
+                     style="padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <h2 style="font-size: 17px; color: #fbbf24; margin: 0;">Энергия и Питание</h2>
+                        <span id="goalLabel" class="badge" style="background:rgba(251,191,36,0.15); color:#fcd34d;"></span>
                     </div>
-                    <div class="stat-box">
-                        <div class="stat-label">Вода / Соль</div>
-                        <div id="waterInfo" class="stat-val" style="color:#22d3ee; font-size:16px;">—</div>
-                        <div id="saltInfo" class="stat-sub"></div>
-                    </div>
+                    <span id="nutritionAccArrow" style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:9px; background:rgba(251,191,36,0.14); border:1px solid rgba(251,191,36,0.45); color:#fbbf24; font-size:12px; font-weight:900; transition:transform 0.2s;">▼</span>
                 </div>
-                <div style="margin-top:14px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                        <span style="font-size:12px; font-weight:700; color:#cbd5e1; text-transform:uppercase;">Примерное меню на сегодня (отмечай приёмы пищи)</span>
-                        <span id="nutritionSyncBadge" style="font-size:11px; color:#34d399;"></span>
+                <div id="nutritionAccBody" style="display: none; padding: 0 16px 16px; border-top: 1px solid #1e293b;">
+                    <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:12px;">
+                        <div class="stat-box">
+                            <div class="stat-label">Б / Ж / У (ориентир)</div>
+                            <div id="macrosInfo" class="stat-val" style="color:#34d399; font-size:16px;">—</div>
+                            <div id="kcalShiftInfo" class="stat-sub"></div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Вода / Соль</div>
+                            <div id="waterInfo" class="stat-val" style="color:#22d3ee; font-size:16px;">—</div>
+                            <div id="saltInfo" class="stat-sub"></div>
+                        </div>
                     </div>
-                    <div id="sampleMenuList"></div>
+                    <div style="margin-top:14px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+                            <span style="font-size:11.5px; font-weight:700; color:#cbd5e1; text-transform:uppercase;">Меню (готовый вес)</span>
+                            <div style="display:flex; gap:5px; align-items:center;">
+                                <button type="button" id="menuVar1Btn" onclick="setMenuVariant(1)" style="padding:4px 9px; border-radius:8px; border:1px solid #fbbf24; background:rgba(251,191,36,0.2); color:#fef3c7; font-size:11px; font-weight:700; cursor:pointer;">Вариант 1</button>
+                                <button type="button" id="menuVar2Btn" onclick="setMenuVariant(2)" style="padding:4px 9px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#94a3b8; font-size:11px; font-weight:700; cursor:pointer;">Вариант 2</button>
+                            </div>
+                        </div>
+                        <span id="nutritionSyncBadge" style="font-size:11px; color:#34d399; display:block; margin-bottom:4px;"></span>
+                        <div id="sampleMenuList"></div>
+                    </div>
+                    <p id="scheduleCoachTip" style="font-size:12px; color:#cbd5e1; background:#0f172a; padding:10px 12px; border-radius:10px; margin-top:12px;"></p>
                 </div>
-                <p id="scheduleCoachTip" style="font-size:12px; color:#cbd5e1; background:#0f172a; padding:10px 12px; border-radius:10px; margin-top:12px;"></p>
             </div>
 
-            <div class="card card-shield" style="border-left: 4px solid #38bdf8;">
-                <div style="margin-bottom:8px;">
-                    <div style="font-size:11px; color:#38bdf8; font-weight:700; text-transform:uppercase; letter-spacing:1px;">Цитата и настрой дня</div>
-                    <h2 id="protocolTitle" style="font-size:18px; margin-top:2px;">Загрузка...</h2>
+            <div class="card card-shield" style="border-left: 4px solid #38bdf8; padding: 0; overflow: hidden;">
+                <div onclick="const b=document.getElementById('quoteAccBody'), a=document.getElementById('quoteAccArrow'); const open=b.style.display==='none'; b.style.display=open?'block':'none'; a.style.transform=open?'rotate(180deg)':'rotate(0deg)';"
+                     style="padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
+                    <div>
+                        <div style="font-size:10px; color:#38bdf8; font-weight:800; text-transform:uppercase; letter-spacing:1.2px;">Цитата и настрой дня</div>
+                        <h2 id="protocolTitle" style="font-size:16px; margin:2px 0 0;">Настрой наставника</h2>
+                    </div>
+                    <span id="quoteAccArrow" style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:9px; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.45); color:#38bdf8; font-size:12px; font-weight:900; transition:transform 0.2s;">▼</span>
                 </div>
-                <div id="dailyQuoteBox" style="background:#090d16; border:1px solid #1e293b; border-radius:10px; padding:10px 12px; font-size:13px; color:#f1f5f9; font-style:italic; margin-bottom:10px; line-height:1.45;">
-                    «Сила не приходит от побед. Твоя борьба развивает твою силу». — Арнольд Шварценеггер
-                </div>
-                <p id="mentorMessage" style="font-size:13.5px; color:#cbd5e1; margin-bottom:6px;"></p>
-                <p id="personalizedTone" style="font-size:12px; color:#38bdf8; margin-bottom:10px;"></p>
-                <div class="stat-box" style="border-color:rgba(52,211,153,0.35);">
-                    <div class="stat-label">Микрошаг дня</div>
-                    <div id="microStep" style="font-size:12.5px; color:#6ee7b7; margin-top:3px; font-weight:600;"></div>
+                <div id="quoteAccBody" style="display: none; padding: 0 16px 16px; border-top: 1px solid #1e293b;">
+                    <div id="dailyQuoteBox" style="background:#090d16; border:1px solid #1e293b; border-radius:10px; padding:10px 12px; font-size:13px; color:#f1f5f9; font-style:italic; margin:12px 0 10px; line-height:1.45;">
+                        «Сила не приходит от побед. Твоя борьба развивает твою силу». — Арнольд Шварценеггер
+                    </div>
+                    <p id="mentorMessage" style="font-size:13.5px; color:#cbd5e1; margin-bottom:6px;"></p>
+                    <p id="personalizedTone" style="font-size:12px; color:#38bdf8; margin-bottom:10px;"></p>
+                    <div class="stat-box" style="border-color:rgba(52,211,153,0.35);">
+                        <div class="stat-label">Микрошаг дня</div>
+                        <div id="microStep" style="font-size:12.5px; color:#6ee7b7; margin-top:3px; font-weight:600;"></div>
+                    </div>
                 </div>
             </div>
         </section>
+
 
                            <!-- ВКЛАДКА 2: ТРЕНЕРСКАЯ И ПЛАНЕР -->
         <section id="tab-workout" class="hidden" style="position:relative;">
@@ -875,7 +892,7 @@
     </div>
 </div>
 
-<script src="app.js?v=78"></script>
+<script src="app.js?v=79"></script>
 <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));
