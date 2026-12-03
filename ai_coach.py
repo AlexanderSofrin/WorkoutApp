@@ -380,7 +380,7 @@ def _call_gigachat_llm(messages: list[dict]) -> Optional[str]:
         "model": model_name,
         "messages": messages,
         "temperature": 0.4,
-        "max_tokens": 520
+        "max_tokens": 900
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -886,14 +886,15 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         f"по-человечески подсказывай по технике, отдыху и восстановлению.\n\n"
         f"КОНТЕКСТ АТЛЕТА:\n{db_context}\n{draft_context}\n"
         f"ВАЖНЫЕ ПРИНЦИПЫ:\n"
-        f"- Отвечай живо, по делу и без воды (обычно 3–5 естественных предложений, первую главную мысль выдели **жирным**).\n"
+        f"- Начинай ответ с **жирной главной мысли** (фиксация подхода, похвала или конкретный совет).\n"
         f"- Если атлет описывает упражнение своими словами без названия (например, «стою и поднимаю гантели поочерёдно к плечу») — "
         f"сразу сам определи правильное упражнение, похвали выбор и предложи 3–4 рабочих подхода.\n"
         f"- Если атлет поправляет название упражнения — исправь ТОЛЬКО его, не трогая остальные упражнения тренировки.\n"
-        f"- Когда атлет сообщает о подходах (например, «первый 12, потом три по 14»), честно фиксируй каждый подход со своим числом повторов без усреднения, "
-        f"и в конце ответа прикрепи полный актуальный список всех сетов текущей тренировки (1 объект = 1 подход) в теге "
+        f"- Когда атлет сообщает о выполненных подходах или просит записать их в черновик — "
+        f"ОБЯЗАТЕЛЬНО напиши в тексте ответа аккуратный нумерованный список (1. **Название (вес кг):** подходы и повторения), "
+        f"а в самом конце отдельной строкой прикрепи актуальный список всех сетов текущей тренировки (1 объект = 1 подход) в теге "
         f"[DRAFT_JSON][{{\"exercise_name\": \"Название\", \"sets\": 1, \"reps\": 12, \"weight\": 10.5}}][/DRAFT_JSON]. "
-        f"Если в сообщении нет данных о выполненных подходах или упражнениях — тег [DRAFT_JSON] не пиши.\n"
+        f"Никогда не пиши тег [DRAFT_JSON] вместо текста после двоеточия!\n"
         f"- Инвентарь дома: ТОЛЬКО гантели, наклонная скамья, турник, брусья и фитнес-резинки (НИКАКИХ блочных тренажёров и тяг за голову!). Береги поясницу, плечи, колени и локти."
     )
 
@@ -907,8 +908,13 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         m_draft = re.search(r"\[DRAFT_JSON\](.*?)(?:\[/DRAFT_JSON\]|$)", llm_raw, flags=re.DOTALL)
         clean_d = []
         if m_draft:
+            raw_j = m_draft.group(1).strip()
+            if raw_j.startswith("[") and not raw_j.endswith("]"):
+                last_brace = raw_j.rfind("}")
+                if last_brace != -1:
+                    raw_j = raw_j[:last_brace + 1] + "]"
             try:
-                parsed_d = json.loads(m_draft.group(1).strip())
+                parsed_d = json.loads(raw_j)
                 if isinstance(parsed_d, list) and parsed_d:
                     for it in parsed_d:
                         raw_ex = str(it.get("exercise_name", "")).strip()
@@ -934,6 +940,10 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             d_lines, d_sets, d_ton = _format_draft_lines(clean_d)
             ton_str = f" · тоннаж **{round(d_ton)} кг**" if d_ton > 0 else ""
             reply += "\n\n" + "\n".join(d_lines) + f"\n\nИтого: **{d_sets} подх.**{ton_str}"
+        elif reply.endswith(":"):
+            reply = reply[:-1] + "."
+        elif reply.endswith(":"):
+            reply = reply[:-1] + "."
 
         append_session_memory(user.id, "user", clean_msg)
         append_session_memory(user.id, "assistant", reply)
@@ -949,6 +959,8 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         "reply": fallback_reply, "mode": "chat", "workout_entry": None,
         "updated_weight_kg": None, "suggested_plan": None, "target_date": None
     }
+
+
 
 
 
