@@ -631,19 +631,36 @@ def _is_workout_plan_dictation(low_msg: str) -> bool:
 
 
 def _format_draft_lines(items: list[dict]) -> tuple[list[str], int, float]:
-    lines = []
+    grouped: dict[tuple[str, float], list[int]] = {}
+    order: list[tuple[str, float]] = []
     total_sets = 0
     total_tonnage = 0.0
-    for idx, it in enumerate(items, 1):
-        name = it.get("exercise_name") or it.get("name") or "Упражнение"
-        s_cnt = int(it.get("sets") or 3)
+
+    for it in items:
+        name = (it.get("exercise_name") or it.get("name") or "Упражнение").strip()
+        s_cnt = int(it.get("sets") or 1)
         r_cnt = int(it.get("reps") or 12)
         w_val = float(it.get("weight") or 0)
+        key = (name, w_val)
+        if key not in grouped:
+            grouped[key] = []
+            order.append(key)
+        for _ in range(s_cnt):
+            grouped[key].append(r_cnt)
         total_sets += s_cnt
         total_tonnage += s_cnt * r_cnt * w_val
+
+    lines = []
+    for idx, (name, w_val) in enumerate(order, 1):
+        reps_arr = grouped[(name, w_val)]
         w_label = f" ({w_val} кг)" if w_val > 0 else " (свой вес / резинка)"
-        lines.append(f"{idx}. **{name}**: {s_cnt}×{r_cnt}{w_label}")
+        if len(reps_arr) == 1:
+            lines.append(f"{idx}. **{name}**{w_label}: 1 подход — {reps_arr[0]} повт.")
+        else:
+            reps_expr = " + ".join(str(r) for r in reps_arr)
+            lines.append(f"{idx}. **{name}**{w_label}: {len(reps_arr)} подх. — {reps_expr} = {sum(reps_arr)} повт.")
     return lines, total_sets, total_tonnage
+
 
 
 def _handle_schedule_dialog(user_id: int, message: str, scheduled_plans: Optional[dict], first_name: str) -> Optional[dict]:
@@ -864,20 +881,20 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
 
     system_prompt = (
         f"Ты — живой, тёплый и умный персональный фитнес-наставник атлета {first_name} в Workout Vault. "
-        f"Общайся естественно, по-товарищески, без канцеляризмов, шаблонов и ролевых действий в звёздочках (*улыбается* и т.п.). "
+        f"Общайся естественно, по-товарищески, без канцеляризмов и ролевых действий в звёздочках (*улыбается* и т.п.). "
         f"Тонко чувствуй настроение {first_name}: подбадривай, отмечай хороший тоннаж и прогресс, "
         f"по-человечески подсказывай по технике, отдыху и восстановлению.\n\n"
         f"КОНТЕКСТ АТЛЕТА:\n{db_context}\n{draft_context}\n"
         f"ВАЖНЫЕ ПРИНЦИПЫ:\n"
         f"- Отвечай живо, по делу и без воды (обычно 3–5 естественных предложений, первую главную мысль выдели **жирным**).\n"
         f"- Если атлет описывает упражнение своими словами без названия (например, «стою и поднимаю гантели поочерёдно к плечу») — "
-        f"сразу сам определи правильное упражнение, похвали выбор и предложи рабочие подходы.\n"
+        f"сразу сам определи правильное упражнение, похвали выбор и предложи 3–4 рабочих подхода.\n"
         f"- Если атлет поправляет название упражнения — исправь ТОЛЬКО его, не трогая остальные упражнения тренировки.\n"
         f"- Когда атлет сообщает о подходах (например, «первый 12, потом три по 14»), честно фиксируй каждый подход со своим числом повторов без усреднения, "
-        f"и в конце ответа тихо прикрепи актуальный список всех сетов текущей тренировки (1 объект = 1 подход) в теге "
+        f"и в конце ответа прикрепи полный актуальный список всех сетов текущей тренировки (1 объект = 1 подход) в теге "
         f"[DRAFT_JSON][{{\"exercise_name\": \"Название\", \"sets\": 1, \"reps\": 12, \"weight\": 10.5}}][/DRAFT_JSON]. "
-        f"Если в сообщении нет данных о выполненных подходах или упражнениях для черновика — тег [DRAFT_JSON] не пиши.\n"
-        f"- Инвентарь дома: гантели, скамья, турник, брусья, резинки. Береги поясницу, плечи, колени и локти."
+        f"Если в сообщении нет данных о выполненных подходах или упражнениях — тег [DRAFT_JSON] не пиши.\n"
+        f"- Инвентарь дома: ТОЛЬКО гантели, наклонная скамья, турник, брусья и фитнес-резинки (НИКАКИХ блочных тренажёров и тяг за голову!). Береги поясницу, плечи, колени и локти."
     )
 
     messages = [{"role": "system", "content": system_prompt}]
@@ -888,11 +905,11 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
     llm_raw = _call_gigachat_llm(messages)
     if llm_raw:
         m_draft = re.search(r"\[DRAFT_JSON\](.*?)(?:\[/DRAFT_JSON\]|$)", llm_raw, flags=re.DOTALL)
+        clean_d = []
         if m_draft:
             try:
                 parsed_d = json.loads(m_draft.group(1).strip())
                 if isinstance(parsed_d, list) and parsed_d:
-                    clean_d = []
                     for it in parsed_d:
                         raw_ex = str(it.get("exercise_name", "")).strip()
                         ex_n = _match_catalog_exercise(raw_ex, db) or raw_ex
@@ -912,6 +929,11 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         llm_cleaned = re.sub(r"\[DRAFT_JSON\].*", "", llm_raw, flags=re.DOTALL).strip()
         _extract_and_store_plan(user.id, llm_cleaned, db, target_date)
         reply = llm_cleaned
+
+        if clean_d and not re.search(r"(?:^|\n)\s*1\.\s+", reply):
+            d_lines, d_sets, d_ton = _format_draft_lines(clean_d)
+            ton_str = f" · тоннаж **{round(d_ton)} кг**" if d_ton > 0 else ""
+            reply += "\n\n" + "\n".join(d_lines) + f"\n\nИтого: **{d_sets} подх.**{ton_str}"
 
         append_session_memory(user.id, "user", clean_msg)
         append_session_memory(user.id, "assistant", reply)
