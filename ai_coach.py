@@ -870,6 +870,45 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "reply": reply, "mode": "workout_logged", "suggested_plan": norm_items,
             "target_date": final_date, "workout_entry": None, "updated_weight_kg": None
         }
+    # 3.5. Точный перехват готового списка подходов (защита от умножения повторов в LLM)
+    if re.search(r"\d+\s*[хx×*]\s*\d+", clean_msg):
+        from coach_parser import parse_coach_text
+        parsed_bulk = parse_coach_text(clean_msg)
+        if parsed_bulk:
+            bulk_draft = []
+            for p_item in parsed_bulk:
+                raw_n = str(p_item.get("exercise_name", "")).strip()
+                ex_n = _match_catalog_exercise(raw_n, db) or raw_n
+                s_cnt = max(1, int(p_item.get("sets") or 1))
+                r_cnt = max(1, int(p_item.get("reps") or 12))
+                w_val = float(p_item.get("weight") or 0)
+                if s_cnt > 1 and r_cnt % s_cnt == 0 and (r_cnt // s_cnt) >= 4 and r_cnt > 25:
+                    r_cnt = r_cnt // s_cnt
+                for _ in range(s_cnt):
+                    bulk_draft.append({
+                        "exercise_name": ex_n,
+                        "sets": 1,
+                        "reps": r_cnt,
+                        "weight": w_val,
+                        "done": True
+                    })
+            if bulk_draft:
+                _SESSION_DRAFT[user.id] = bulk_draft
+                _PENDING_PLANS[user.id] = {"items": list(bulk_draft), "target_date": target_date}
+                d_lines, t_sets, t_ton = _format_draft_lines(bulk_draft)
+                reply = (
+                    "**Принял и чётко разложил всю тренировку по подходам!**\n\n"
+                    + "\n".join(d_lines)
+                    + f"\n\nИтого: **{t_sets} подх.**, тоннаж **{t_ton} кг**.\n"
+                    + "Скажи **«Запиши»** (в блокнот за сегодня) или **«В план»** (на будущую тренировку)."
+                )
+                append_session_memory(user.id, "user", clean_msg)
+                append_session_memory(user.id, "assistant", reply)
+                return {
+                    "reply": reply, "mode": "chat", "workout_entry": None,
+                    "updated_weight_kg": None, "suggested_plan": None, "target_date": None
+                }
+
 
     # 4. Свободный живой диалог с нейросетью (без костылей и жёстких шаблонов)
     db_context = _build_user_context(user, db, target_date=target_date)
