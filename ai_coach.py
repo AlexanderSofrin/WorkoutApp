@@ -872,15 +872,28 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         m_obj = re.search(r"\{.*\}", raw_clean, flags=re.DOTALL)
         parsed_obj = None
         if m_obj:
+            candidate = m_obj.group(0)
             try:
-                parsed_obj = json.loads(m_obj.group(0))
+                parsed_obj = json.loads(candidate)
             except Exception:
-                parsed_obj = None
+                try:
+                    fixed_json = re.sub(r",\s*([\]}])", r"\1", candidate)
+                    parsed_obj = json.loads(fixed_json, strict=False)
+                except Exception:
+                    parsed_obj = None
 
         if isinstance(parsed_obj, dict):
             reply_text = str(parsed_obj.get("reply") or "").strip()
             action = str(parsed_obj.get("action") or "chat").strip()
             raw_items = parsed_obj.get("items")
+
+            def _safe_int(val, default_v: int) -> int:
+                m_num = re.search(r"\d+", str(val or ""))
+                return max(1, int(m_num.group(0))) if m_num else default_v
+
+            def _safe_float(val) -> float:
+                m_num = re.search(r"\d+(?:[.,]\d+)?", str(val or ""))
+                return float(m_num.group(0).replace(",", ".")) if m_num else 0.0
 
             norm_items = []
             if isinstance(raw_items, list):
@@ -891,11 +904,12 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                     ex_n = _match_catalog_exercise(raw_ex, db) or raw_ex
                     if not ex_n:
                         continue
-                    s_cnt = max(1, int(it.get("sets") or 1))
-                    r_cnt = max(1, int(it.get("reps") or 12))
-                    w_val = float(it.get("weight") or 0)
+                    s_cnt = _safe_int(it.get("sets"), 1)
+                    r_cnt = _safe_int(it.get("reps"), 12)
+                    w_val = _safe_float(it.get("weight"))
                     for _ in range(s_cnt):
                         norm_items.append({
+                            "name": ex_n,
                             "exercise_name": ex_n,
                             "sets": 1,
                             "reps": r_cnt,
@@ -906,10 +920,11 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             if not norm_items and action in ("save_notebook", "save_plan") and current_items:
                 norm_items = [
                     {
+                        "name": (it.get("exercise_name") or it.get("name") or "").strip(),
                         "exercise_name": (it.get("exercise_name") or it.get("name") or "").strip(),
-                        "sets": int(it.get("sets") or 1),
-                        "reps": int(it.get("reps") or 12),
-                        "weight": float(it.get("weight") or 0),
+                        "sets": _safe_int(it.get("sets"), 1),
+                        "reps": _safe_int(it.get("reps"), 12),
+                        "weight": _safe_float(it.get("weight")),
                         "done": action != "save_plan"
                     }
                     for it in current_items if (it.get("exercise_name") or it.get("name"))
@@ -920,14 +935,16 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 _SESSION_DRAFT.pop(user.id, None)
                 lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
                 ton_note = f", тоннаж **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
+                plan_date = saved_date or _now_msk().strftime("%Y-%m-%d")
                 final_reply = reply_text or (
-                        f"**Поставил тренировку в «План» ({total_sets} подх.{ton_note}):**\n\n" + "\n".join(lines)
+                        f"**Поставил тренировку в «План» на {plan_date} ({total_sets} подх.{ton_note}):**\n\n"
+                        + "\n".join(lines)
                 )
                 append_session_memory(user.id, "user", clean_msg)
                 append_session_memory(user.id, "assistant", final_reply)
                 return {
                     "reply": final_reply, "mode": "plan_suggested", "suggested_plan": norm_items,
-                    "target_date": saved_date, "workout_entry": None, "updated_weight_kg": None
+                    "target_date": plan_date, "workout_entry": None, "updated_weight_kg": None
                 }
 
             if action == "save_notebook" and norm_items:
@@ -958,7 +975,6 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
             }
 
-        # Запасной вариант, если модель ответила обычным текстом без JSON
         fallback_reply = _clean_markdown(llm_raw)
         append_session_memory(user.id, "user", clean_msg)
         append_session_memory(user.id, "assistant", fallback_reply)
@@ -967,11 +983,15 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
         }
 
+    # Запасной вариант, если модель ответила обычным текстом без JSON
+    fallback_reply = _clean_markdown(llm_raw)
+    append_session_memory(user.id, "user", clean_msg)
+    append_session_memory(user.id, "assistant", fallback_reply)
     return {
-        "reply": f"{first_name}, сейчас связь с нейросетью подвисла. Попробуй повторить запрос через пару секунд!",
-        "mode": "chat", "workout_entry": None, "updated_weight_kg": None,
-        "suggested_plan": None, "target_date": saved_date
+        "reply": fallback_reply, "mode": "chat", "workout_entry": None,
+        "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
     }
+
 
 
 
