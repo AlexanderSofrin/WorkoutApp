@@ -820,119 +820,45 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "workout_entry": None, "suggested_plan": None, "target_date": None
         }
 
-    # 3. Явная команда сохранить накопленную тренировку в Блокнот (БД) или План
-    want_plan = any(p in low_msg for p in ("в план", "в тренировочный план", "добавь в план", "перенеси в план"))
-    want_notebook = any(p in low_msg for p in (
-        "в блокнот", "в журнал", "в дневник", "в календарь", "в базу", "в бд",
-        "запиши в", "занеси в", "сохрани в", "зафиксируй в",
-        "запиши тренировку", "занеси тренировку", "сохрани тренировку", "запиши всю", "занеси всю"
-    ))
+    # 3. Универсальный ИИ-мозг (понимает любую речь, строит черновик, сохраняет в Блокнот или План)
+    db_context = _build_user_context(user, db, target_date=target_date)
     draft = _SESSION_DRAFT.get(user.id) or []
     pending = _PENDING_PLANS.get(user.id)
-    buffered_items = list(draft) if draft else (list(pending.get("items")) if pending and pending.get("items") else [])
+    current_items = list(draft) if draft else (list(pending.get("items")) if pending and pending.get("items") else [])
+    saved_date = target_date or (pending.get("target_date") if pending else None)
 
-    if buffered_items and (want_notebook or want_plan):
-        norm_items = []
-        for it in buffered_items:
-            ex_n = (it.get("exercise_name") or it.get("name") or "").strip()
-            if ex_n:
-                norm_items.append({
-                    "exercise_name": ex_n,
-                    "sets": int(it.get("sets") or 1),
-                    "reps": int(it.get("reps") or 12),
-                    "weight": float(it.get("weight") or 0),
-                    "done": not want_plan
-                })
-        final_date = target_date or (pending.get("target_date") if pending else None)
-        _PENDING_PLANS.pop(user.id, None)
-        _SESSION_DRAFT.pop(user.id, None)
-
-        lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
-        ton_note = f", общий тоннаж — **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
-
-        if want_plan and not want_notebook:
-            reply = f"**Перенёс тренировку в «План тренировки» ({total_sets} подх.{ton_note}):**\n\n" + "\n".join(lines)
-            append_session_memory(user.id, "user", clean_msg)
-            append_session_memory(user.id, "assistant", reply)
-            return {
-                "reply": reply, "mode": "plan_suggested", "suggested_plan": norm_items,
-                "target_date": final_date, "workout_entry": None, "updated_weight_kg": None
-            }
-
-        compress_session_memory(user.id, f"Записана тренировка в блокнот: {total_sets} подх.{ton_note}")
-        _LAST_LOGGED_SESSION[user.id] = list(norm_items)
-        reply = (
-            f"**Мощная работа, {first_name}! Записал тренировку ({total_sets} подх.{ton_note}) в блокнот и календарь.**\n\n"
-            + "\n".join(lines)
-            + "\n\nВсе цифры и расход калорий уже обновились в «Аналитике»."
-        )
-        return {
-            "reply": reply, "mode": "workout_logged", "suggested_plan": norm_items,
-            "target_date": final_date, "workout_entry": None, "updated_weight_kg": None
-        }
-    # 3.5. Точный перехват готового списка подходов (защита от умножения повторов в LLM)
-    if re.search(r"\d+\s*[хx×*]\s*\d+", clean_msg):
-        from coach_parser import parse_coach_text
-        parsed_bulk = parse_coach_text(clean_msg)
-        if parsed_bulk:
-            bulk_draft = []
-            for p_item in parsed_bulk:
-                raw_n = str(p_item.get("exercise_name", "")).strip()
-                ex_n = _match_catalog_exercise(raw_n, db) or raw_n
-                s_cnt = max(1, int(p_item.get("sets") or 1))
-                r_cnt = max(1, int(p_item.get("reps") or 12))
-                w_val = float(p_item.get("weight") or 0)
-                if s_cnt > 1 and r_cnt % s_cnt == 0 and (r_cnt // s_cnt) >= 4 and r_cnt > 25:
-                    r_cnt = r_cnt // s_cnt
-                for _ in range(s_cnt):
-                    bulk_draft.append({
-                        "exercise_name": ex_n,
-                        "sets": 1,
-                        "reps": r_cnt,
-                        "weight": w_val,
-                        "done": True
-                    })
-            if bulk_draft:
-                _SESSION_DRAFT[user.id] = bulk_draft
-                _PENDING_PLANS[user.id] = {"items": list(bulk_draft), "target_date": target_date}
-                d_lines, t_sets, t_ton = _format_draft_lines(bulk_draft)
-                reply = (
-                    "**Принял и чётко разложил всю тренировку по подходам!**\n\n"
-                    + "\n".join(d_lines)
-                    + f"\n\nИтого: **{t_sets} подх.**, тоннаж **{t_ton} кг**.\n"
-                    + "Скажи **«Запиши»** (в блокнот за сегодня) или **«В план»** (на будущую тренировку)."
-                )
-                append_session_memory(user.id, "user", clean_msg)
-                append_session_memory(user.id, "assistant", reply)
-                return {
-                    "reply": reply, "mode": "chat", "workout_entry": None,
-                    "updated_weight_kg": None, "suggested_plan": None, "target_date": None
-                }
-
-
-    # 4. Свободный живой диалог с нейросетью (без костылей и жёстких шаблонов)
-    db_context = _build_user_context(user, db, target_date=target_date)
-    draft_lines, _, _ = _format_draft_lines(draft)
+    draft_lines, _, _ = _format_draft_lines(current_items)
     draft_context = (
-        "ТЕКУЩИЙ ЧЕРНОВИК СЕГОДНЯШНЕЙ ТРЕНИРОВКИ:\n" + "\n".join(draft_lines) + "\n"
-        if draft_lines else "ТЕКУЩИЙ ЧЕРНОВИК ТРЕНИРОВКИ: пока пуст.\n"
+        "АКТУАЛЬНЫЙ ЧЕРНОВИК ТРЕНИРОВКИ:\n" + "\n".join(draft_lines) + "\n"
+        if draft_lines else "АКТУАЛЬНЫЙ ЧЕРНОВИК ТРЕНИРОВКИ: пуст.\n"
     )
 
     system_prompt = (
         f"Ты — живой, тёплый и умный персональный фитнес-наставник атлета {first_name} в Workout Vault. "
-        f"Общайся естественно, по-товарищески, коротко и по делу — как реальный тренер, стоящий рядом в зале.\n\n"
+        f"Общайся естественно, по-товарищески, чётко и по делу — как реальный тренер в зале.\n\n"
         f"КОНТЕКСТ АТЛЕТА:\n{db_context}\n{draft_context}\n"
-        f"ГЛАВНЫЕ ПРАВИЛА ЖИВОГО СОПРОВОЖДЕНИЯ ТРЕНИРОВКИ:\n"
-        f"1. НИКОГДА НЕ ВЫДУМЫВАЙ И НЕ ДОПИСЫВАЙ БУДУЩИЕ ПОДХОДЫ ЗА АТЛЕТА! В черновике и в ответе должны быть СТРОГО ТОЛЬКО те подходы, о которых атлет уже прямо сообщил, что выполнил их.\n"
-        f"2. Когда атлет сообщает о выполненном подходе или серии подходов (например: «первый подход 12 раз» или «второй подход 14 раз, вес 10.5 кг»):\n"
-        f"   - Начни с **жирной фиксации результата** (например: **Зафиксировал: Махи гантелями в стороны (10.5 кг) — Подход 2: 14 повторений (за 2 подхода: 12 + 14 = 26 повт.)!**).\n"
-        f"   - Напиши 1–2 тёплых, живых предложения: похвали темп/технику, подскажи отдых (60–75 сек) и настрой на следующий подход — БЕЗ длинных нумерованных списков на 5–6 пунктов!\n"
-        f"3. Полный нумерованный список всей тренировки с разбивкой по подходам и суммарным тоннажем выводи ТОЛЬКО когда атлет сам попросит подвести итог, показать черновик или завершить тренировку.\n"
-        f"4. Если атлет описывает упражнение своими словами без названия — сам определи правильное упражнение и предложи рабочие подходы. Если поправляет название — исправь ТОЛЬКО его.\n"
-        f"5. В самом конце ответа отдельной строкой прикрепи актуальный список СТРОГО УЖЕ ВЫПОЛНЕННЫХ сетов текущей тренировки (1 объект = 1 выполненный подход, ничего не выдумывая вперёд!) в теге "
-        f"[DRAFT_JSON][{{\"exercise_name\": \"Название\", \"sets\": 1, \"reps\": 12, \"weight\": 10.5}}][/DRAFT_JSON]. "
-        f"Если новых выполненных подходов в сообщении нет — тег [DRAFT_JSON] не пиши.\n"
-        f"6. Инвентарь дома: ТОЛЬКО гантели, наклонная скамья, турник, брусья и фитнес-резинки (НИКАКИХ блочных тренажёров и тяг за голову!). Береги поясницу, плечи, колени и локти."
+        f"ПРАВИЛА РАБОТЫ:\n"
+        f"1. Понимай любую живую речь: подходы списком («16, 16, 18, 20, 16»), через крестик («3×10»), "
+        f"описание движения своими словами («встал прямо, тяну гантели к противоположному плечу» — сам определи правильное название упражнения).\n"
+        f"2. НИКОГДА не умножай повторения на число подходов (3×10 = три подхода по 10 повторений, а не 30!). "
+        f"Никогда не выдумывай лишние упражнения из прошлых дней.\n"
+        f"3. Веди актуальный черновик текущей тренировки: если атлет добавил упражнение или подход — дополни черновик; "
+        f"если попросил исправить или удалить — обнови черновик.\n"
+        f"4. Определи действие (action):\n"
+        f"   - \"save_notebook\" — если атлет просит записать/сохранить/занести тренировку в блокнот, журнал, дневник, календарь или базу;\n"
+        f"   - \"save_plan\" — если атлет просит записать/поставить/добавить тренировку в план (на сегодня, завтра или любую дату);\n"
+        f"   - \"chat\" — во всех остальных случаях (идёт диктовка подходов, обсуждение, вопрос).\n"
+        f"5. Если пользователь в ОДНОЙ фразе и назвал упражнения, и попросил записать в блокнот или в план — "
+        f"сразу заполни \"items\" и поставь нужный \"action\" (\"save_notebook\" или \"save_plan\").\n"
+        f"6. Инвентарь дома: ТОЛЬКО гантели, наклонная скамья, турник, брусья, перекладина и фитнес-резинки. Береги поясницу, плечи, колени и локти.\n\n"
+        f"ФОРМАТ ОТВЕТА — СТРОГО ОДИН ВАЛИДНЫЙ JSON БЕЗ ЛИШНЕГО ТЕКСТА СНАРУЖИ:\n"
+        f"{{\n"
+        f"  \"reply\": \"Твой живой ответ атлету с красивым построчным разбором\",\n"
+        f"  \"action\": \"chat\",\n"
+        f"  \"items\": [\n"
+        f"    {{\"exercise_name\": \"Точное название упражнения\", \"sets\": 1, \"reps\": 16, \"weight\": 0}}\n"
+        f"  ]\n"
+        f"}}"
     )
 
     messages = [{"role": "system", "content": system_prompt}]
@@ -942,45 +868,111 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
 
     llm_raw = _call_gigachat_llm(messages)
     if llm_raw:
-        m_draft = re.search(r"\[DRAFT_JSON\](.*?)(?:\[/DRAFT_JSON\]|$)", llm_raw, flags=re.DOTALL)
-        if m_draft:
-            raw_j = m_draft.group(1).strip()
-            if raw_j.startswith("[") and not raw_j.endswith("]"):
-                last_brace = raw_j.rfind("}")
-                if last_brace != -1:
-                    raw_j = raw_j[:last_brace + 1] + "]"
+        raw_clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", llm_raw.strip(), flags=re.IGNORECASE).strip()
+        m_obj = re.search(r"\{.*\}", raw_clean, flags=re.DOTALL)
+        parsed_obj = None
+        if m_obj:
             try:
-                parsed_d = json.loads(raw_j)
-                if isinstance(parsed_d, list) and parsed_d:
-                    clean_d = []
-                    for it in parsed_d:
-                        raw_ex = str(it.get("exercise_name", "")).strip()
-                        ex_n = _match_catalog_exercise(raw_ex, db) or raw_ex
-                        if ex_n:
-                            clean_d.append({
-                                "exercise_name": ex_n,
-                                "sets": int(it.get("sets") or 1),
-                                "reps": int(it.get("reps") or 12),
-                                "weight": float(it.get("weight") or 0),
-                                "done": True
-                            })
-                    if clean_d:
-                        _SESSION_DRAFT[user.id] = clean_d
-                        _PENDING_PLANS[user.id] = {"items": list(clean_d), "target_date": target_date}
+                parsed_obj = json.loads(m_obj.group(0))
             except Exception:
-                pass
-        llm_cleaned = re.sub(r"\[DRAFT_JSON\].*", "", llm_raw, flags=re.DOTALL).strip()
-        _extract_and_store_plan(user.id, llm_cleaned, db, target_date)
-        reply = llm_cleaned
-        if reply.endswith(":"):
-            reply = reply[:-1] + "."
+                parsed_obj = None
 
+        if isinstance(parsed_obj, dict):
+            reply_text = str(parsed_obj.get("reply") or "").strip()
+            action = str(parsed_obj.get("action") or "chat").strip()
+            raw_items = parsed_obj.get("items")
+
+            norm_items = []
+            if isinstance(raw_items, list):
+                for it in raw_items:
+                    if not isinstance(it, dict):
+                        continue
+                    raw_ex = str(it.get("exercise_name") or it.get("name") or "").strip()
+                    ex_n = _match_catalog_exercise(raw_ex, db) or raw_ex
+                    if not ex_n:
+                        continue
+                    s_cnt = max(1, int(it.get("sets") or 1))
+                    r_cnt = max(1, int(it.get("reps") or 12))
+                    w_val = float(it.get("weight") or 0)
+                    for _ in range(s_cnt):
+                        norm_items.append({
+                            "exercise_name": ex_n,
+                            "sets": 1,
+                            "reps": r_cnt,
+                            "weight": w_val,
+                            "done": action != "save_plan"
+                        })
+
+            if not norm_items and action in ("save_notebook", "save_plan") and current_items:
+                norm_items = [
+                    {
+                        "exercise_name": (it.get("exercise_name") or it.get("name") or "").strip(),
+                        "sets": int(it.get("sets") or 1),
+                        "reps": int(it.get("reps") or 12),
+                        "weight": float(it.get("weight") or 0),
+                        "done": action != "save_plan"
+                    }
+                    for it in current_items if (it.get("exercise_name") or it.get("name"))
+                ]
+
+            if action == "save_plan" and norm_items:
+                _PENDING_PLANS.pop(user.id, None)
+                _SESSION_DRAFT.pop(user.id, None)
+                lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
+                ton_note = f", тоннаж **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
+                final_reply = reply_text or (
+                        f"**Поставил тренировку в «План» ({total_sets} подх.{ton_note}):**\n\n" + "\n".join(lines)
+                )
+                append_session_memory(user.id, "user", clean_msg)
+                append_session_memory(user.id, "assistant", final_reply)
+                return {
+                    "reply": final_reply, "mode": "plan_suggested", "suggested_plan": norm_items,
+                    "target_date": saved_date, "workout_entry": None, "updated_weight_kg": None
+                }
+
+            if action == "save_notebook" and norm_items:
+                _PENDING_PLANS.pop(user.id, None)
+                _SESSION_DRAFT.pop(user.id, None)
+                lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
+                ton_note = f", общий тоннаж — **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
+                compress_session_memory(user.id, f"Записана тренировка в блокнот: {total_sets} подх.{ton_note}")
+                _LAST_LOGGED_SESSION[user.id] = list(norm_items)
+                final_reply = reply_text or (
+                        f"**Записал тренировку ({total_sets} подх.{ton_note}) в блокнот и календарь!**\n\n"
+                        + "\n".join(lines)
+                )
+                return {
+                    "reply": final_reply, "mode": "workout_logged", "suggested_plan": norm_items,
+                    "target_date": saved_date, "workout_entry": None, "updated_weight_kg": None
+                }
+
+            if norm_items:
+                _SESSION_DRAFT[user.id] = norm_items
+                _PENDING_PLANS[user.id] = {"items": list(norm_items), "target_date": saved_date}
+
+            final_reply = reply_text or "Принял, продолжаем!"
+            append_session_memory(user.id, "user", clean_msg)
+            append_session_memory(user.id, "assistant", final_reply)
+            return {
+                "reply": final_reply, "mode": "chat", "workout_entry": None,
+                "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
+            }
+
+        # Запасной вариант, если модель ответила обычным текстом без JSON
+        fallback_reply = _clean_markdown(llm_raw)
         append_session_memory(user.id, "user", clean_msg)
-        append_session_memory(user.id, "assistant", reply)
+        append_session_memory(user.id, "assistant", fallback_reply)
         return {
-            "reply": reply, "mode": "chat", "workout_entry": None,
-            "updated_weight_kg": None, "suggested_plan": None, "target_date": None
+            "reply": fallback_reply, "mode": "chat", "workout_entry": None,
+            "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
         }
+
+    return {
+        "reply": f"{first_name}, сейчас связь с нейросетью подвисла. Попробуй повторить запрос через пару секунд!",
+        "mode": "chat", "workout_entry": None, "updated_weight_kg": None,
+        "suggested_plan": None, "target_date": saved_date
+    }
+
 
 
 
