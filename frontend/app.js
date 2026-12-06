@@ -1126,6 +1126,8 @@ async function loadSupport() {
     document.getElementById("totalRecords").textContent = d.training_progress.total_workout_records;
     document.getElementById("totalTonnage").textContent = d.training_progress.total_tonnage_kg + " кг";
     document.getElementById("totalReps").textContent = d.training_progress.total_reps_completed;
+    renderAnalyticsCards(records);
+
 }
 
 let currentNutritionPlan = null;
@@ -2542,6 +2544,77 @@ function _drawTriColorZone(ctx, x1, x2, lowVal, highVal, yOf, dir) {
 
 let _wtPulseRaf = null;
 
+function renderAnalyticsCards(entries = []) {
+  const curW = Number(_getLatestWeightValue() || _wvProfile?.weight || 68.0);
+  const targetW = Number(_wvProfile?.targetWeight || _wvProfile?.target_weight_kg || 70.0);
+  const series = _getWeightLogSeries();
+  const startW = series.length ? Number(series[0].weight || series[0].value || curW) : curW;
+
+  const curEl = document.getElementById("anWeightCurrent");
+  const goalEl = document.getElementById("anWeightGoalBadge");
+  const barEl = document.getElementById("anWeightProgressBar");
+  const subEl = document.getElementById("anWeightSubtext");
+
+  if (curEl) curEl.textContent = `${curW.toFixed(1)} кг`;
+  if (goalEl) goalEl.textContent = `Цель: ${targetW.toFixed(1)} кг`;
+
+  const totalSpan = Math.abs(targetW - startW);
+  const doneSpan = targetW >= startW ? (curW - startW) : (startW - curW);
+  const pct = totalSpan > 0.1 ? Math.min(100, Math.max(6, Math.round((doneSpan / totalSpan) * 100))) : 100;
+  if (barEl) barEl.style.width = `${pct}%`;
+  if (subEl) {
+    const leftKg = +(targetW - curW).toFixed(1);
+    subEl.textContent = leftKg === 0
+      ? "Целевой вес достигнут! Режим удержания формы."
+      : `Старт: ${startW.toFixed(1)} кг · До цели: ${leftKg > 0 ? "+" : ""}${leftKg} кг`;
+  }
+
+  const box = document.getElementById("topRecordsCards");
+  if (!box) return;
+  if (!Array.isArray(entries) || !entries.length) {
+    box.innerHTML = `<div style="color:#64748b; font-size:12px;">Запиши первую тренировку — здесь появятся твои топ-3 движения.</div>`;
+    return;
+  }
+
+  const stats = {};
+  entries.forEach((item) => {
+    const rawName = (item.exercise || item.name || "").trim();
+    if (!rawName) return;
+    const key = rawName.toLowerCase();
+    const w = Number(item.weight_kg ?? item.weight ?? 0);
+    const reps = Number(item.reps ?? 0);
+    const sets = Number(item.sets ?? 1);
+    const totalR = reps * Math.max(1, sets);
+    if (!stats[key]) {
+      stats[key] = { name: rawName, count: 0, maxWeight: 0, maxSessionReps: 0 };
+    }
+    stats[key].count += 1;
+    if (w > stats[key].maxWeight) stats[key].maxWeight = w;
+    if (totalR > stats[key].maxSessionReps) stats[key].maxSessionReps = totalR;
+  });
+
+  const top3 = Object.values(stats)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 3);
+
+  box.innerHTML = top3.map((ex, i) => {
+    const mainMetric = ex.maxWeight > 0
+      ? `Макс. вес: <strong style="color:#38bdf8;">${ex.maxWeight} кг</strong>`
+      : `Макс. объём: <strong style="color:#00ff88;">${ex.maxSessionReps} повт.</strong>`;
+    return `
+      <div style="background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:13.5px; font-weight:800; color:#f8fafc;">#${i + 1} ${ex.name}</div>
+          <div style="font-size:11.5px; color:#94a3b8; margin-top:2px;">${mainMetric}</div>
+        </div>
+        <span style="background:rgba(251,191,36,0.14); border:1px solid rgba(251,191,36,0.35); color:#fbbf24; border-radius:8px; padding:4px 8px; font-size:11px; font-weight:800;">
+          ${ex.count} тр.
+        </span>
+      </div>`;
+  }).join("");
+}
+
+
 function renderWeightTerminal() {
   const modal = document.getElementById("weightTerminalModal");
   const canvas = document.getElementById("weightTerminalCanvas")
@@ -2856,16 +2929,21 @@ function renderWeightTerminal() {
     ctx.fillStyle = `rgba(16, 185, 129, ${haloAlpha.toFixed(3)})`;
     ctx.fill();
 
+        ctx.beginPath();
+    ctx.arc(lastX, lastY, haloRadius, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(57, 255, 20, ${haloAlpha.toFixed(3)})`;
+    ctx.fill();
+
     ctx.beginPath();
-    ctx.arc(lastX, lastY, 3.3, 0, Math.PI * 2);
-    ctx.fillStyle = "#00ff88";
+    ctx.arc(lastX, lastY, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = "#39ff14";
     ctx.fill();
 
     ctx.beginPath();
     ctx.arc(lastX, lastY, 1.5, 0, Math.PI * 2);
-    ctx.fillStyle = "#ecfdf5";
+    ctx.fillStyle = "#ffffff";
     ctx.fill();
-    ctx.restore();
+
   }
 
   const labelStep = Math.max(1, Math.floor(histCandles.length / (isGoalMode ? 2 : 4)));
