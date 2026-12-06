@@ -950,40 +950,62 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 m_num = re.search(r"\d+(?:[.,]\d+)?", str(val or ""))
                 return float(m_num.group(0).replace(",", ".")) if m_num else 0.0
 
-            norm_items = []
+            def _compact_items(items_list: list[dict], is_done: bool) -> list[dict]:
+                merged: list[dict] = []
+                for it in items_list:
+                    ex_name = str(it.get("exercise_name") or it.get("name") or "").strip()
+                    if not ex_name:
+                        continue
+                    s_v = _safe_int(it.get("sets"), 1)
+                    r_v = _safe_int(it.get("reps"), 12)
+                    w_v = _safe_float(it.get("weight"))
+                    if (
+                            merged
+                            and merged[-1]["exercise_name"].lower() == ex_name.lower()
+                            and merged[-1]["reps"] == r_v
+                            and abs(merged[-1]["weight"] - w_v) < 0.01
+                    ):
+                        merged[-1]["sets"] += s_v
+                    else:
+                        merged.append({
+                            "name": ex_name,
+                            "exercise_name": ex_name,
+                            "sets": s_v,
+                            "reps": r_v,
+                            "weight": w_v,
+                            "done": is_done
+                        })
+                return merged
+
+            raw_norm = []
             if isinstance(raw_items, list):
                 for it in raw_items:
                     if not isinstance(it, dict):
                         continue
                     raw_ex = str(it.get("exercise_name") or it.get("name") or "").strip()
-                    ex_n = _match_catalog_exercise(raw_ex, db) or raw_ex
-                    if not ex_n:
+                    if not raw_ex:
                         continue
-                    s_cnt = _safe_int(it.get("sets"), 1)
-                    r_cnt = _safe_int(it.get("reps"), 12)
-                    w_val = _safe_float(it.get("weight"))
-                    for _ in range(s_cnt):
-                        norm_items.append({
-                            "name": ex_n,
-                            "exercise_name": ex_n,
-                            "sets": 1,
-                            "reps": r_cnt,
-                            "weight": w_val,
-                            "done": action != "save_plan"
-                        })
+                    raw_norm.append({
+                        "name": raw_ex,
+                        "exercise_name": raw_ex,
+                        "sets": _safe_int(it.get("sets"), 1),
+                        "reps": _safe_int(it.get("reps"), 12),
+                        "weight": _safe_float(it.get("weight"))
+                    })
 
-            if not norm_items and action in ("save_notebook", "save_plan") and current_items:
-                norm_items = [
+            if not raw_norm and action in ("save_notebook", "save_plan") and current_items:
+                raw_norm = [
                     {
                         "name": (it.get("exercise_name") or it.get("name") or "").strip(),
                         "exercise_name": (it.get("exercise_name") or it.get("name") or "").strip(),
                         "sets": _safe_int(it.get("sets"), 1),
                         "reps": _safe_int(it.get("reps"), 12),
-                        "weight": _safe_float(it.get("weight")),
-                        "done": action != "save_plan"
+                        "weight": _safe_float(it.get("weight"))
                     }
                     for it in current_items if (it.get("exercise_name") or it.get("name"))
                 ]
+
+            norm_items = _compact_items(raw_norm, is_done=(action != "save_plan"))
 
             if action == "save_plan" and norm_items:
                 _PENDING_PLANS.pop(user.id, None)
