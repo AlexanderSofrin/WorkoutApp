@@ -850,7 +850,12 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
     db_context = _build_user_context(user, db, target_date=target_date)
     draft = _SESSION_DRAFT.get(user.id) or []
     pending = _PENDING_PLANS.get(user.id)
-    current_items = list(draft) if draft else (list(pending.get("items")) if pending and pending.get("items") else [])
+    screen_plan = list(current_plan) if isinstance(current_plan, list) else []
+    current_items = (
+        list(draft) if draft
+        else (list(pending.get("items")) if pending and pending.get("items") else screen_plan)
+    )
+
     saved_date = target_date or (pending.get("target_date") if pending else None)
 
     draft_lines, _, _ = _format_draft_lines(current_items)
@@ -878,7 +883,11 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         f"3. Понимай любую живую речь: подходы списком («16, 16, 18, 20, 16»), через крестик («3×10»), "
         f"описание движения своими словами. НИКОГДА не умножай повторения на число подходов (3×10 = три подхода по 10 повторений). "
         f"Никогда не выдумывай лишние упражнения из прошлых дней.\n"
-        f"4. Веди актуальный черновик текущей тренировки: дополняй или исправляй его по ходу диалога.\n"
+        f"4. Веди ПОЛНЫЙ накопительный черновик текущей тренировки: если тренировка уже идёт, в поле \"items\" ВСЕГДА возвращай "
+        f"ВСЕ упражнения и подходы с самого начала сегодняшней сессии (дополняя или исправляя их по просьбе атлета), "
+        f"чтобы при команде «покажи всю тренировку» или «запиши в блокнот» не потерялся ни один подход. "
+        f"Также различай вчерашние и сегодняшние тренировки по датам в контексте.\n"
+
         f"5. Определи действие (action):\n"
         f"   - \"save_notebook\" — если атлет просит записать/сохранить/занести тренировку в блокнот, журнал, дневник, календарь или базу;\n"
         f"   - \"save_plan\" — если атлет просит записать/поставить/добавить тренировку в план (на сегодня, завтра или любую дату);\n"
