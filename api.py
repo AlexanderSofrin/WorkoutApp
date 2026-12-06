@@ -1202,6 +1202,11 @@ def ask_personal_ai_coach(
                 )
                 db.add(w)
         db.commit()
+        if result.get("updated_weight_kg") is not None:
+            w_upd = float(result["updated_weight_kg"])
+            if 30.0 <= w_upd <= 300.0:
+                current_user.weight_kg = w_upd
+
     db.add(CoachMessage(user_id=current_user.id, role="user", content=req.message.strip()))
     db.add(CoachMessage(user_id=current_user.id, role="assistant", content=result["reply"]))
     db.commit()

@@ -523,7 +523,17 @@ async function askAiCoach(customText = null) {
             appendAiChat("Система", `✓ Тренировка (${d.suggested_plan.length} поз.) сохранена в блокнот и календарь за ${logDate}.`, "#34d399");
             if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
 
-        } else if (d.mode === "weight_updated") {
+        } else if (d.mode === "weight_updated" || d.updated_weight_kg) {
+            const newW = parseFloat(d.updated_weight_kg);
+            if (!Number.isNaN(newW) && newW >= 30 && newW <= 300) {
+                _wvProfile.weight = newW;
+                localStorage.setItem("wv_profile_v49", JSON.stringify(_wvProfile));
+                _recordWeightBar(newW);
+                _syncGoalCardsUI();
+                renderWeightTerminal();
+                renderAnalyticsCards(allWorkoutsCache);
+                appendAiChat("Система", `✓ Вес обновлён до ${newW.toFixed(1)} кг во всех карточках, анкете, КБЖУ и графике.`, "#34d399");
+            }
             await Promise.all([loadSupport(), loadNutrition()]);
         }
 
@@ -1126,7 +1136,7 @@ async function loadSupport() {
     document.getElementById("totalRecords").textContent = d.training_progress.total_workout_records;
     document.getElementById("totalTonnage").textContent = d.training_progress.total_tonnage_kg + " кг";
     document.getElementById("totalReps").textContent = d.training_progress.total_reps_completed;
-    renderAnalyticsCards(records);
+
 
 }
 
@@ -1509,6 +1519,8 @@ async function loadAnalytics() {
     if (histRes.ok) {
         const histData = await histRes.json();
         allWorkoutsCache = histData.workouts || [];
+        renderAnalyticsCards(allWorkoutsCache);
+
         const weekAgo = new Date();
         weekAgo.setDate(weekAgo.getDate() - 7);
         const uniqueDays7 = new Set(
@@ -2939,11 +2951,11 @@ function renderWeightTerminal() {
     ctx.fillStyle = "#39ff14";
     ctx.fill();
 
-    ctx.beginPath();
+        ctx.beginPath();
     ctx.arc(lastX, lastY, 1.5, 0, Math.PI * 2);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
-
+    ctx.restore();
   }
 
   const labelStep = Math.max(1, Math.floor(histCandles.length / (isGoalMode ? 2 : 4)));
@@ -2969,6 +2981,7 @@ function renderWeightTerminal() {
     const y = yOf(val);
     ctx.fillText(val.toFixed(1), padLeft + plotW + 6, y + 4);
   }
+
 
   if (targetY >= padTop - 6 && targetY <= padTop + plotH + 6) {
     ctx.fillStyle = "#090e16";
