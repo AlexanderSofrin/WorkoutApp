@@ -6,7 +6,14 @@ let allExercisesCatalog = [];
 let restInterval = null;
 let restSecondsLeft = 0;
 
-if (token) { showDashboard(); }
+if (token) {
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => showDashboard());
+    } else {
+        showDashboard();
+    }
+}
+
 
 function switchTab(tabName) {
     ["home", "workout", "analytics"].forEach(name => {
@@ -2524,14 +2531,7 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
   };
 
 
-  const activeStage = stages[stages.length - 1];
-  return {
-    candles,
-    stages,
-    support: activeStage.low,
-    resistance: activeStage.high,
-    dir
-  };
+
 }
 
 
