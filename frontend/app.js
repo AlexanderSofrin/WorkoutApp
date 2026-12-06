@@ -2540,6 +2540,8 @@ function _drawTriColorZone(ctx, x1, x2, lowVal, highVal, yOf, dir) {
   ctx.stroke();
 }
 
+let _wtPulseRaf = null;
+
 function renderWeightTerminal() {
   const modal = document.getElementById("weightTerminalModal");
   const canvas = document.getElementById("weightTerminalCanvas")
@@ -2648,9 +2650,9 @@ function renderWeightTerminal() {
 
   const padLeft = 10;
   const padRight = 56;
-  const padTop = 18;
+  const padTop = 22;
   const padBottom = 26;
-  const volHeight = 46;
+  const volHeight = 42;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom - volHeight - 10;
 
@@ -2659,23 +2661,23 @@ function renderWeightTerminal() {
     ? _buildGoalStageSteps(curW, targetKg, goalDir, goalStep, fc.weeklyRate, candles[candles.length - 1].ts)
     : [];
 
-  let rawMin = Math.min(...candles.map((c) => c.low), ...stages.map((s) => s.low - 0.2));
-  let rawMax = Math.max(...candles.map((c) => c.high), ...stages.map((s) => s.high + 0.2));
+  let rawMin = Math.min(...candles.map((c) => c.low), ...stages.map((s) => s.low));
+  let rawMax = Math.max(...candles.map((c) => c.high), ...stages.map((s) => s.high));
   if (isGoalMode || _wtZoomY > 1.35) {
-    rawMin = Math.min(rawMin, targetKg - 0.45, ...futureStages.map((s) => s.low - 0.25));
-    rawMax = Math.max(rawMax, targetKg + 0.45, ...futureStages.map((s) => s.high + 0.25));
+    rawMin = Math.min(rawMin, targetKg - 0.5, ...futureStages.map((s) => s.low));
+    rawMax = Math.max(rawMax, targetKg + 0.5, ...futureStages.map((s) => s.high));
   }
 
   const mid = (rawMin + rawMax) / 2;
-  const halfSpan = ((rawMax - rawMin) / 2) * _wtZoomY + 0.15;
+  const baseHalfSpan = Math.max(2.35, (rawMax - rawMin) / 2 + 1.15);
+  const halfSpan = baseHalfSpan * _wtZoomY;
   const minVal = mid - halfSpan;
   const maxVal = mid + halfSpan;
-  const valRange = Math.max(0.4, maxVal - minVal);
+  const valRange = Math.max(0.8, maxVal - minVal);
   const yOf = (v) => padTop + ((maxVal - v) / valRange) * plotH;
-
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
   ctx.lineWidth = 1;
-  const gridSteps = 5;
+  const gridSteps = 6;
   for (let i = 0; i <= gridSteps; i++) {
     const val = minVal + (valRange * i) / gridSteps;
     const y = yOf(val);
@@ -2686,10 +2688,12 @@ function renderWeightTerminal() {
   }
 
   const histCandles = isGoalMode ? candles.slice(-Math.min(candles.length, 24)) : candles;
-  const baseHistW = isGoalMode ? Math.round(plotW * 0.34 * _wtZoomX) : Math.round(plotW * _wtZoomX);
+  const rightAirPx = isGoalMode ? 0 : Math.min(48, Math.round(plotW * 0.13));
+  const usableHistW = Math.max(80, plotW - rightAirPx);
+  const baseHistW = isGoalMode ? Math.round(plotW * 0.34 * _wtZoomX) : Math.round(usableHistW * _wtZoomX);
   const baseStageW = isGoalMode ? Math.max(38, Math.round(112 * _wtZoomX)) : 0;
   const totalFutW = isGoalMode ? baseStageW * futureStages.length : 0;
-  const totalContentW = Math.max(plotW, baseHistW + totalFutW);
+  const totalContentW = Math.max(plotW, baseHistW + totalFutW + rightAirPx);
 
   const maxScroll = Math.max(0, totalContentW - plotW);
   if (_wtScrollX < 0) _wtScrollX = 0;
@@ -2717,8 +2721,8 @@ function renderWeightTerminal() {
   if (targetY >= padTop - 6 && targetY <= padTop + plotH + 6) {
     ctx.save();
     ctx.strokeStyle = goalDir === "cut" ? "#38bdf8" : "#10b981";
-    ctx.lineWidth = 1.4;
-    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.moveTo(padLeft, targetY);
     ctx.lineTo(padLeft + plotW, targetY);
@@ -2730,13 +2734,14 @@ function renderWeightTerminal() {
     ctx.textAlign = "left";
     ctx.fillText(`Цель: ${targetKg.toFixed(1)} кг`, padLeft + 6, Math.max(padTop + 11, targetY - 5));
   }
-    const bodyW = Math.max(2.2, Math.min(9, stepX * 0.62));
+
+  const bodyW = Math.max(2.0, Math.min(5.6, stepX * 0.46));
   const maxVol = Math.max(...histCandles.map((c) => c.volume), 0.2);
   const volTop = height - padBottom - volHeight;
 
   if (_wtChartType === "line") {
     ctx.strokeStyle = "#00ff88";
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
     histCandles.forEach((c, idx) => {
       const cx = padLeft + idx * stepX + stepX / 2 - _wtScrollX;
@@ -2755,7 +2760,7 @@ function renderWeightTerminal() {
 
     if (_wtChartType !== "line") {
       ctx.strokeStyle = color;
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.moveTo(cx, yOf(c.high));
       ctx.lineTo(cx, yOf(c.low));
@@ -2769,11 +2774,10 @@ function renderWeightTerminal() {
       ctx.fillRect(cx - bodyW / 2, topBody, bodyW, hBody);
     }
 
-    const vH = (c.volume / maxVol) * (volHeight - 6);
-    ctx.fillStyle = isBull ? "rgba(16, 185, 129, 0.35)" : "rgba(192, 132, 252, 0.35)";
+    const vH = (c.volume / maxVol) * (volHeight - 8);
+    ctx.fillStyle = isBull ? "rgba(16, 185, 129, 0.30)" : "rgba(192, 132, 252, 0.30)";
     ctx.fillRect(cx - bodyW / 2, volTop + volHeight - vH, bodyW, vH);
   });
-
   if (isGoalMode && futureStages.length > 0) {
     const futStartX = padLeft + baseHistW - _wtScrollX;
     ctx.save();
@@ -2826,16 +2830,43 @@ function renderWeightTerminal() {
     ctx.restore();
   }
 
-  const lastCandle = histCandles[histCandles.length - 1];
+  const lastIdx = histCandles.length - 1;
+  const lastCandle = histCandles[lastIdx];
+  const lastX = padLeft + lastIdx * stepX + stepX / 2 - _wtScrollX;
   const lastY = yOf(lastCandle.close);
+
   ctx.save();
   ctx.strokeStyle = "#10b981";
-  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1.25;
+  ctx.setLineDash([2, 4]);
   ctx.beginPath();
-  ctx.moveTo(padLeft, lastY);
+  ctx.moveTo(Math.max(padLeft, lastX), lastY);
   ctx.lineTo(padLeft + plotW, lastY);
   ctx.stroke();
   ctx.restore();
+
+  if (lastX >= padLeft && lastX <= padLeft + plotW) {
+    const pulsePhase = (performance.now() % 1800) / 1800;
+    const haloRadius = 4 + pulsePhase * 9;
+    const haloAlpha = Math.max(0, 0.72 * (1 - pulsePhase));
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(lastX, lastY, haloRadius, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(16, 185, 129, ${haloAlpha.toFixed(3)})`;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(lastX, lastY, 3.3, 0, Math.PI * 2);
+    ctx.fillStyle = "#00ff88";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(lastX, lastY, 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#ecfdf5";
+    ctx.fill();
+    ctx.restore();
+  }
 
   const labelStep = Math.max(1, Math.floor(histCandles.length / (isGoalMode ? 2 : 4)));
   ctx.fillStyle = "#8a94a6";
@@ -2882,7 +2913,15 @@ function renderWeightTerminal() {
   ctx.font = "bold 11px Inter, sans-serif";
   ctx.textAlign = "left";
   ctx.fillText(lastCandle.close.toFixed(1), padLeft + plotW + 7, lastY + 4);
+
+  if (modal && !modal.classList.contains("hidden") && !_wtPulseRaf) {
+    _wtPulseRaf = requestAnimationFrame(() => {
+      _wtPulseRaf = null;
+      renderWeightTerminal();
+    });
+  }
 }
+
 
 
 
