@@ -193,15 +193,51 @@ function escapeHtml(str) {
 function formatCoachRichText(rawText) {
     const lines = String(rawText || "").replace(/\r/g, "").split("\n");
     const htmlParts = [];
+    let tableRows = [];
+
+    const flushTable = () => {
+        if (!tableRows.length) return;
+        const cleanRows = tableRows.filter(r => !/^\|?\s*[:\-]+\s*(\|\s*[:\-]+\s*)+\|?$/.test(r.trim()));
+        if (cleanRows.length > 0) {
+            let tHtml = `<div style="overflow-x:auto; margin:8px 0; border-radius:10px; border:1px solid #1e293b; background:#090e16;">` +
+                `<table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">`;
+            cleanRows.forEach((rowStr, rIdx) => {
+                const cells = rowStr.replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+                const isHeader = rIdx === 0;
+                const isTotal = !isHeader && rIdx === cleanRows.length - 1 && /итого|всего/i.test(cells[0] || "");
+                const bg = isHeader ? "rgba(56,189,248,0.14)" : (isTotal ? "rgba(16,185,129,0.14)" : "transparent");
+                tHtml += `<tr style="background:${bg}; border-bottom:1px solid #1e293b;">`;
+                cells.forEach((cell, cIdx) => {
+                    const fmtCell = escapeHtml(cell).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+                    const color = isHeader ? "#38bdf8" : (isTotal ? "#34d399" : (cIdx === 0 ? "#fbbf24" : "#e2e8f0"));
+                    const fw = (isHeader || isTotal || cIdx === 0) ? "700" : "400";
+                    const tag = isHeader ? "th" : "td";
+                    tHtml += `<${tag} style="padding:7px 8px; color:${color}; font-weight:${fw}; vertical-align:top; line-height:1.35;">${fmtCell}</${tag}>`;
+                });
+                tHtml += `</tr>`;
+            });
+            tHtml += `</table></div>`;
+            htmlParts.push(tHtml);
+        }
+        tableRows = [];
+    };
 
     for (let i = 0; i < lines.length; i++) {
         let line = lines[i].trim();
-        if (!line) continue;
+        if (!line) {
+            flushTable();
+            continue;
+        }
 
-        // Игнорируем декоративные разделители вроде ****, ---, ===
+        if (line.startsWith("|") && line.includes("|", 1)) {
+            tableRows.push(line);
+            continue;
+        } else {
+            flushTable();
+        }
+
         if (/^[\*\-_=#]{3,}$/.test(line)) continue;
 
-        // Заголовки ###
         const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
         if (headingMatch) {
             const hText = escapeHtml(headingMatch[1].replace(/\*\*/g, ""));
@@ -209,7 +245,6 @@ function formatCoachRichText(rawText) {
             continue;
         }
 
-        // Маркированные пункты (- или • или *)
         const bulletMatch = line.match(/^(?:[-•*])\s+(.+)$/);
         if (bulletMatch) {
             let bContent = escapeHtml(bulletMatch[1]).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
@@ -217,7 +252,6 @@ function formatCoachRichText(rawText) {
             continue;
         }
 
-        // Нумерованные пункты (1. ...)
         const numMatch = line.match(/^(\d+[\.\)])\s+(.+)$/);
         if (numMatch) {
             let nContent = escapeHtml(numMatch[2]).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
@@ -225,7 +259,6 @@ function formatCoachRichText(rawText) {
             continue;
         }
 
-        // Обычный абзац или подзаголовок (если вся строка в **...:**)
         let pHtml = escapeHtml(line).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
         if (/^<strong>[^<]+:<\/strong>$/.test(pHtml)) {
             htmlParts.push(`<h4>${pHtml.replace(/<\/?strong>/g, "")}</h4>`);
@@ -233,9 +266,11 @@ function formatCoachRichText(rawText) {
             htmlParts.push(`<p>${pHtml}</p>`);
         }
     }
+    flushTable();
 
     return htmlParts.join("");
 }
+
 
 async function loadCoachHistory() {
     const box = document.getElementById("aiCoachBox");

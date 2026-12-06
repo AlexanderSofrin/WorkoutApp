@@ -417,12 +417,32 @@ def _build_user_context(user: User, db: Session, target_date: str | None = None)
         f"Текущее время (МСК): {now.strftime('%d.%m.%Y %H:%M')} ({weekdays_ru[now.weekday()]})."
     )
 
-    goal_map = {
-        "cut": "сушка и рельеф",
-        "recomp": "рекомпозиция (рост мышц при контроле жира)",
-        "bulk": "качественный набор мышечной массы"
-    }
-    goal_text = goal_map.get(user.goal or "recomp", user.goal or "рекомпозиция")
+    age = int(user.age or 30)
+    height_cm = float(user.height_cm or 170)
+    cur_w = float(user.weight_kg or 70.0)
+    target_w = float(user.target_weight_kg or cur_w)
+    gender = getattr(user, "gender", "male") or "male"
+    goal_code = getattr(user, "goal", "recomp") or "recomp"
+    work_type = getattr(user, "work_type", "mixed") or "mixed"
+
+    act_map = {"sedentary": 1.375, "mixed": 1.55, "physical": 1.725, "sport": 1.95}
+    act_mult = act_map.get(work_type, 1.55)
+    gender_offset = -161 if gender == "female" else 5
+    tdee = round((10 * cur_w + 6.25 * height_cm - 5 * age + gender_offset) * act_mult)
+
+    if goal_code == "cut":
+        target_kcal = max(1350 if gender == "female" else 1600, round(tdee * 0.85))
+        goal_text = "сушка и снижение жировой прослойки"
+    elif goal_code == "bulk":
+        target_kcal = round(tdee * 1.12)
+        goal_text = "качественный набор мышечной массы"
+    else:
+        target_kcal = tdee
+        goal_text = "рекомпозиция (рост мышц при контроле жира)"
+
+    prot_g = round(cur_w * (2.1 if goal_code == "cut" else 1.9))
+    fat_g = round(cur_w * (0.85 if goal_code == "cut" else 1.0))
+    carbs_g = max(80, round((target_kcal - prot_g * 4 - fat_g * 9) / 4))
 
     protections = []
     if getattr(user, "protect_lower_back", True):
@@ -436,10 +456,16 @@ def _build_user_context(user: User, db: Session, target_date: str | None = None)
     protect_str = ", ".join(protections) if protections else "стандартный контроль техники"
 
     profile_line = (
-        f"Профиль: возраст {user.age or 41} лет, вес {user.weight_kg or '?'} кг (цель {user.target_weight_kg or '?'} кг), "
-        f"рост {user.height_cm or '?'} см, цель — {goal_text}, график работы {user.work_schedule or '2/2'}, "
-        f"стаж {user.experience_years or 1.0} г. Беречь: {protect_str}."
+        f"Профиль атлета: возраст {age} лет, пол {'женский' if gender == 'female' else 'мужской'}, "
+        f"вес {cur_w} кг (цель {target_w} кг), рост {height_cm} см, цель — {goal_text}, "
+        f"график работы {user.work_schedule or '2/2'}, стаж {user.experience_years or 1.0} г. Беречь: {protect_str}.\n"
+        f"РАСЧЁТНАЯ НОРМА ПИТАНИЯ ИЗ ПРОФИЛЯ: {target_kcal} ккал/день "
+        f"(Белки: {prot_g} г, Жиры: {fat_g} г, Углеводы: {carbs_g} г)."
     )
+
+
+
+
 
     specific_date_line = ""
     if target_date:
@@ -835,29 +861,35 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
 
     system_prompt = (
         f"Ты — живой, тёплый и умный персональный фитнес-наставник атлета {first_name} в Workout Vault. "
-        f"Общайся естественно, по-товарищески, чётко и по делу — как реальный тренер в зале.\n\n"
+        f"Общайся естественно, по-товарищески, чётко и по делу — как реальный опытный тренер в зале.\n\n"
         f"КОНТЕКСТ АТЛЕТА:\n{db_context}\n{draft_context}\n"
         f"ПРАВИЛА РАБОТЫ:\n"
-        f"1. Понимай любую живую речь: подходы списком («16, 16, 18, 20, 16»), через крестик («3×10»), "
-        f"описание движения своими словами («встал прямо, тяну гантели к противоположному плечу» — сам определи правильное название упражнения).\n"
-        f"2. НИКОГДА не умножай повторения на число подходов (3×10 = три подхода по 10 повторений, а не 30!). "
+        f"1. ПИТАНИЕ И МЕНЮ: Если атлет просит меню или спрашивает про питание/калораж — ОБЯЗАТЕЛЬНО опирайся на блок "
+        f"«РАСЧЁТНАЯ НОРМА ПИТАНИЯ ИЗ ПРОФИЛЯ» (сначала в 1–2 строках назови его точные цифры ккал и БЖУ из профиля), "
+        f"а само меню оформи СТРОГО в виде аккуратной Markdown-таблицы без лишнего текста-сочинения:\n"
+        f"| Приём | Блюдо и граммовка | Ккал / БЖУ |\n"
+        f"|---|---|---|\n"
+        f"| Завтрак | Овсянка (сухая) + яйца | 540 ккал (Б:30 Ж:18 У:62) |\n"
+        f"В последней строке таблицы укажи «Итого за день» с суммой ккал и БЖУ под норму этого атлета.\n"
+        f"2. НАУЧНАЯ ПЕРИОДИЗАЦИЯ И ПРОГРЕССИЯ: Когда обсуждаешь тренировки, веса или самочувствие — мягко и по делу "
+        f"учитывай фазу цикла (набор / сушка / удержание) и историю крайних тренировок из контекста. Применяй принцип двойной прогрессии: "
+        f"если в прошлый раз атлет заметно прибавил рабочий вес или сделал большой объём, советуй закрепить этот вес на 1–2 тренировки "
+        f"для адаптации связок и ЦНС, прежде чем снова поднимать нагрузку.\n"
+        f"3. Понимай любую живую речь: подходы списком («16, 16, 18, 20, 16»), через крестик («3×10»), "
+        f"описание движения своими словами. НИКОГДА не умножай повторения на число подходов (3×10 = три подхода по 10 повторений). "
         f"Никогда не выдумывай лишние упражнения из прошлых дней.\n"
-        f"3. Веди актуальный черновик текущей тренировки: если атлет добавил упражнение или подход — дополни черновик; "
-        f"если попросил исправить или удалить — обнови черновик.\n"
-        f"4. Определи действие (action):\n"
+        f"4. Веди актуальный черновик текущей тренировки: дополняй или исправляй его по ходу диалога.\n"
+        f"5. Определи действие (action):\n"
         f"   - \"save_notebook\" — если атлет просит записать/сохранить/занести тренировку в блокнот, журнал, дневник, календарь или базу;\n"
         f"   - \"save_plan\" — если атлет просит записать/поставить/добавить тренировку в план (на сегодня, завтра или любую дату);\n"
-        f"   - \"chat\" — во всех остальных случаях (идёт диктовка подходов, обсуждение, вопрос).\n"
-        f"5. Если пользователь в ОДНОЙ фразе и назвал упражнения, и попросил записать в блокнот или в план — "
-        f"сразу заполни \"items\" и поставь нужный \"action\" (\"save_notebook\" или \"save_plan\").\n"
-        f"6. Инвентарь и упражнения: никаких искусственных ограничений по оборудованию нет. Принимай и записывай любые упражнения (домашние, уличные, тренажёрный зал со штангами и блоками). Если атлет просит составить программу с нуля — сначала уточни, где он занимается (дома или в зале) и какой инвентарь под рукой, а также учитывай его историю и защищаемые зоны из профиля.\n\n"
+        f"   - \"chat\" — во всех остальных случаях (меню, обсуждение, вопрос, диктовка подходов без команды записи).\n"
+        f"6. Инвентарь и упражнения: никаких искусственных ограничений по оборудованию нет. Принимай и записывай любые упражнения. "
+        f"Если атлет просит составить программу с нуля — сначала уточни место занятий (дом/зал) и инвентарь.\n\n"
         f"ФОРМАТ ОТВЕТА — СТРОГО ОДИН ВАЛИДНЫЙ JSON БЕЗ ЛИШНЕГО ТЕКСТА СНАРУЖИ:\n"
         f"{{\n"
-        f"  \"reply\": \"Твой живой ответ атлету с красивым построчным разбором\",\n"
+        f"  \"reply\": \"Твой живой ответ атлету (или таблица меню)\",\n"
         f"  \"action\": \"chat\",\n"
-        f"  \"items\": [\n"
-        f"    {{\"exercise_name\": \"Точное название упражнения\", \"sets\": 1, \"reps\": 16, \"weight\": 0}}\n"
-        f"  ]\n"
+        f"  \"items\": []\n"
         f"}}"
     )
 
@@ -881,6 +913,20 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                     parsed_obj = json.loads(fixed_json, strict=False)
                 except Exception:
                     parsed_obj = None
+
+        if not isinstance(parsed_obj, dict):
+            m_rep = re.search(r'"reply"\s*:\s*"((?:\\.|[^"\\])*)"', raw_clean, flags=re.DOTALL)
+            if m_rep:
+                try:
+                    extracted = json.loads(f'"{m_rep.group(1)}"')
+                except Exception:
+                    extracted = m_rep.group(1).replace("\\n", "\n").replace('\\"', '"')
+                m_act = re.search(r'"action"\s*:\s*"([^"]+)"', raw_clean)
+                parsed_obj = {
+                    "reply": extracted,
+                    "action": m_act.group(1) if m_act else "chat",
+                    "items": []
+                }
 
         if isinstance(parsed_obj, dict):
             reply_text = str(parsed_obj.get("reply") or "").strip()
@@ -983,14 +1029,12 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
         }
 
-    # Запасной вариант, если модель ответила обычным текстом без JSON
-    fallback_reply = _clean_markdown(llm_raw)
-    append_session_memory(user.id, "user", clean_msg)
-    append_session_memory(user.id, "assistant", fallback_reply)
     return {
-        "reply": fallback_reply, "mode": "chat", "workout_entry": None,
+        "reply": f"На связи, {first_name}! Сейчас короткая пауза на сервере ИИ — повтори вопрос через пару секунд.",
+        "mode": "chat", "workout_entry": None,
         "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
     }
+
 
 
 
