@@ -530,8 +530,9 @@ async function askAiCoach(customText = null) {
                 localStorage.setItem("wv_profile_v49", JSON.stringify(_wvProfile));
                 _recordWeightBar(newW);
                 _syncGoalCardsUI();
-                renderWeightTerminal();
                 renderAnalyticsCards(allWorkoutsCache);
+                renderWeightTerminal();
+
                 appendAiChat("Система", `✓ Вес обновлён до ${newW.toFixed(1)} кг во всех карточках, анкете, КБЖУ и графике.`, "#34d399");
             }
             await Promise.all([loadSupport(), loadNutrition()]);
@@ -2710,12 +2711,14 @@ function renderWeightTerminal() {
   if (!candles.length) return;
 
   const firstW = candles[0].open;
-  const diffW = +(curW - firstW).toFixed(2);
+  const chartLatestW = candles[candles.length - 1].close;
+  const diffW = +(chartLatestW - firstW).toFixed(2);
   const diffSign = diffW > 0 ? "+" : "";
   const tickerEl = document.getElementById("wtTickerLine");
   if (tickerEl) {
-    tickerEl.textContent = `${curW.toFixed(2)} кг (${diffSign}${diffW.toFixed(2)} кг) · Коридор: ${support.toFixed(1)}–${resistance.toFixed(1)} кг`;
+    tickerEl.textContent = `${chartLatestW.toFixed(2)} кг (${diffSign}${diffW.toFixed(2)} кг) · Коридор: ${support.toFixed(1)}–${resistance.toFixed(1)} кг`;
   }
+
   const badgeEl = document.getElementById("wtBreakoutBadge");
   if (badgeEl) {
     if (goalDir === "hold") {
@@ -2936,10 +2939,7 @@ function renderWeightTerminal() {
     const haloAlpha = Math.max(0, 0.72 * (1 - pulsePhase));
 
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(lastX, lastY, haloRadius, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(16, 185, 129, ${haloAlpha.toFixed(3)})`;
-    ctx.fill();
+
 
         ctx.beginPath();
     ctx.arc(lastX, lastY, haloRadius, 0, Math.PI * 2);
