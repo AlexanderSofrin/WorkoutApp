@@ -1378,21 +1378,27 @@ async function toggleMealDone(idx) {
     if (!currentNutritionPlan) return;
     const todayIso = new Date().toLocaleDateString("sv-SE");
     let consumed = 0;
-    currentNutritionPlan.sample_daily_menu.forEach((m, i) => {
-        if (checkedMealsSet.has(i)) consumed += m.kcal;
+    const rows = document.querySelectorAll("#sampleMenuList .meal-row");
+    rows.forEach((row, i) => {
+        if (checkedMealsSet.has(i)) {
+            const kVal = parseInt((row.querySelector(".badge")?.textContent || "0").replace(/\D/g, ""), 10) || 0;
+            consumed += kVal;
+        }
     });
+
+    const m = _computeGoalMetrics(_wvGoalState?.direction || "bulk", parseInt(_wvGoalState?.intensity) || 1);
 
     await fetch("/nutrition/logs", {
         method: "POST",
         headers: authHeaders(),
         body: JSON.stringify({
             log_date: todayIso,
-            target_kcal: currentNutritionPlan.daily_target.calories_kcal,
+            target_kcal: m.kcal || currentNutritionPlan.daily_target.calories_kcal,
             consumed_kcal: consumed,
-            protein_g: currentNutritionPlan.daily_target.protein_g,
-            fats_g: currentNutritionPlan.daily_target.fats_g,
-            carbs_g: currentNutritionPlan.daily_target.carbs_g,
-            weight_kg: currentNutritionPlan.green_corridor.current_weight_kg,
+            protein_g: m.prot || currentNutritionPlan.daily_target.protein_g,
+            fats_g: m.fat || currentNutritionPlan.daily_target.fats_g,
+            carbs_g: m.carbs || currentNutritionPlan.daily_target.carbs_g,
+            weight_kg: _getLatestWeightValue(),
             checked_meals_json: JSON.stringify(Array.from(checkedMealsSet))
         })
     });
@@ -1402,6 +1408,7 @@ async function toggleMealDone(idx) {
         setTimeout(() => { badge.textContent = ""; }, 2000);
     }
 }
+
 
 let allWorkoutsCache = [];
 let calYear = new Date().getFullYear();
