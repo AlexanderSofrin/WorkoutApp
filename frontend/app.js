@@ -1952,6 +1952,7 @@ async function saveProfileCenter() {
     localStorage.setItem("wv_profile_v49", JSON.stringify(_wvProfile));
     localStorage.setItem("wv_username", fullName);
 
+
     const nameEl = document.getElementById("profileModalName");
     if (nameEl) nameEl.textContent = fullName;
     const initEl = document.getElementById("headerAvatarInitials");
@@ -1966,8 +1967,12 @@ async function saveProfileCenter() {
     renderWeightTerminal();
     closeProfileModal();
 
+
     const workMap = { "1.375": "sedentary", "1.55": "mixed", "1.725": "physical", "1.95": "sport" };
     const goalDir = _wvGoalState.direction === "hold" ? "recomp" : (_wvGoalState.direction || "recomp");
+    _recordGoalRegime(_wvGoalState.direction || "bulk", Number(newTargetWeight || 70));
+
+
     try {
         await fetch("/auth/profile", {
             method: "PUT",
@@ -2107,17 +2112,54 @@ function updateGoalPreview() {
 }
 
 
+function _getGoalRegimeHistory() {
+    let list = JSON.parse(localStorage.getItem("wv_goal_regimes_v1") || "[]");
+    if (!Array.isArray(list)) list = [];
+    return list.sort((a, b) => a.ts - b.ts);
+}
+
+function _recordGoalRegime(dir, targetW, customDateIso = null) {
+    const dateStr = customDateIso || new Date().toLocaleDateString("sv-SE");
+    const ts = new Date(dateStr + "T00:00:00").getTime();
+    let list = _getGoalRegimeHistory();
+    const sameDayIdx = list.findIndex((r) => r.date === dateStr);
+    const entry = { date: dateStr, ts, dir, targetKg: Number(targetW) || 70.0 };
+    if (sameDayIdx >= 0) {
+        list[sameDayIdx] = entry;
+    } else {
+        list.push(entry);
+    }
+    list.sort((a, b) => a.ts - b.ts);
+    localStorage.setItem("wv_goal_regimes_v1", JSON.stringify(list));
+}
+
+function _resolveDayRegimeDir(dayTs, fallbackDir) {
+    const list = _getGoalRegimeHistory();
+    if (!list.length) return fallbackDir;
+    let activeDir = list[0].dir || fallbackDir;
+    for (let i = 0; i < list.length; i++) {
+        if (list[i].ts <= dayTs + 43200000) {
+            activeDir = list[i].dir;
+        } else {
+            break;
+        }
+    }
+    return activeDir || fallbackDir;
+}
+
 function saveGoalSettings() {
     const dir = _wvGoalState.direction || "bulk";
     const step = parseInt(document.getElementById("goalIntensitySlider")?.value) || 1;
     const m = _computeGoalMetrics(dir, step);
     _wvGoalState = { direction: dir, intensity: step, prevDirection: dir, targetKcal: m.kcal };
     localStorage.setItem("wv_goal_state", JSON.stringify(_wvGoalState));
+    _recordGoalRegime(dir, parseFloat(_wvProfile.targetWeight) || 70.0);
     _syncGoalCardsUI();
     renderSampleMenu();
     closeGoalModal();
     renderWeightTerminal();
 }
+
 
 function _syncGoalCardsUI() {
     const dir = _wvGoalState.direction || "bulk";
@@ -2432,39 +2474,55 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
     }
   }
 
-  const stages = [];
+    const stages = [];
   let stageStartIdx = 0;
   let stageBase = dayAnchors[0].morning;
+  let stageDir = _resolveDayRegimeDir(dayAnchors[0].dt.getTime(), dir);
 
-  const makeBounds = (baseVal) => ({
-    low: dir === "cut" ? +(baseVal - 1.5).toFixed(2) : +(baseVal).toFixed(2),
-    high: dir === "cut" ? +(baseVal).toFixed(2) : +(baseVal + 1.5).toFixed(2)
+  const makeBounds = (baseVal, phaseDir) => ({
+    low: phaseDir === "cut" ? +(baseVal - 1.5).toFixed(2) : (phaseDir === "hold" ? +(baseVal - 0.75).toFixed(2) : +(baseVal).toFixed(2)),
+    high: phaseDir === "cut" ? +(baseVal).toFixed(2) : (phaseDir === "hold" ? +(baseVal + 0.75).toFixed(2) : +(baseVal + 1.5).toFixed(2))
   });
 
   for (let d = 1; d < dayAnchors.length; d++) {
     const mVal = dayAnchors[d].morning;
-    if (Math.abs(mVal - stageBase) >= 0.65) {
-      const b = makeBounds(stageBase);
+    const dayDir = _resolveDayRegimeDir(dayAnchors[d].dt.getTime(), dir);
+    const phaseChanged = dayDir !== stageDir;
+    if (phaseChanged || Math.abs(mVal - stageBase) >= 0.65) {
+      const b = makeBounds(stageBase, stageDir);
       stages.push({
         startIdx: stageStartIdx,
         endIdx: d * slotsPerDay,
         low: b.low,
         high: b.high,
-        dir
+        dir: stageDir,
+        phaseSwitchTo: phaseChanged ? dayDir : null
       });
       stageStartIdx = d * slotsPerDay;
       stageBase = mVal;
+      stageDir = dayDir;
     }
   }
 
-  const finalBounds = makeBounds(stageBase);
+  const finalBounds = makeBounds(stageBase, stageDir);
   stages.push({
     startIdx: stageStartIdx,
     endIdx: candles.length,
     low: finalBounds.low,
     high: finalBounds.high,
-    dir
+    dir: stageDir,
+    phaseSwitchTo: null
   });
+
+  const activeStage = stages[stages.length - 1];
+  return {
+    candles,
+    stages,
+    support: activeStage.low,
+    resistance: activeStage.high,
+    dir: stageDir
+  };
+
 
   const activeStage = stages[stages.length - 1];
   return {
@@ -2795,6 +2853,7 @@ function renderWeightTerminal() {
   ctx.clip();
 
   const candleOffset = candles.length - histCandles.length;
+    const phaseNames = { cut: "СУШКА", bulk: "МАССА", hold: "БАЛАНС" };
   stages.forEach((st) => {
     const sStart = Math.max(0, st.startIdx - candleOffset);
     const sEnd = Math.min(histCandles.length, st.endIdx - candleOffset);
@@ -2803,7 +2862,27 @@ function renderWeightTerminal() {
     const x2 = padLeft + sEnd * stepX - _wtScrollX;
     if (x2 < padLeft || x1 > padLeft + plotW) return;
     _drawTriColorZone(ctx, x1, x2, st.low, st.high, yOf, st.dir || goalDir);
+
+    if (st.phaseSwitchTo && x2 > padLeft + 12 && x2 < padLeft + plotW - 12) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x2, padTop);
+      ctx.lineTo(x2, padTop + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const tag = `↻ ${phaseNames[st.phaseSwitchTo] || "СМЕНА"}`;
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "bold 9px Inter, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(tag, x2 + 4, padTop + 12);
+      ctx.restore();
+    }
   });
+
 
   const targetY = yOf(targetKg);
   if (targetY >= padTop - 6 && targetY <= padTop + plotH + 6) {
@@ -3125,6 +3204,9 @@ async function submitOnboardingWizard() {
             targetKcal: mCalc.kcal
         };
         localStorage.setItem("wv_goal_state", JSON.stringify(_wvGoalState));
+        _recordGoalRegime(startDir, Number(payload.target_weight_kg || 70));
+
+
 
         localStorage.removeItem("wv_weight_logs_v1");
         _recordWeightBar(payload.weight_kg);
