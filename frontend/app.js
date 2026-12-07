@@ -2689,10 +2689,11 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
   let stageBase = dayAnchors[0].morning;
   let stageDir = _resolveDayRegimeDir(dayAnchors[0].dt.getTime(), dir);
 
-    const makeBounds = (baseVal, phaseDir) => ({
-    low: phaseDir === "cut" ? +(baseVal - 0.9).toFixed(2) : (phaseDir === "hold" ? +(baseVal - 0.55).toFixed(2) : +(baseVal - 0.15).toFixed(2)),
-    high: phaseDir === "cut" ? +(baseVal + 0.85).toFixed(2) : (phaseDir === "hold" ? +(baseVal + 0.95).toFixed(2) : +(baseVal + 1.55).toFixed(2))
+      const makeBounds = (baseVal, phaseDir) => ({
+    low: phaseDir === "cut" ? +(baseVal - 0.35).toFixed(2) : (phaseDir === "hold" ? +(baseVal - 0.35).toFixed(2) : +(baseVal - 0.15).toFixed(2)),
+    high: phaseDir === "cut" ? +(baseVal + 1.48).toFixed(2) : (phaseDir === "hold" ? +(baseVal + 1.45).toFixed(2) : +(baseVal + 1.55).toFixed(2))
   });
+
 
 
   for (let d = 1; d < dayAnchors.length; d++) {
