@@ -865,6 +865,31 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "reply": reply, "mode": "chat", "updated_weight_kg": None,
             "workout_entry": None, "suggested_plan": None, "target_date": None
         }
+    # 2.1. Обновление целевого веса ("поставь цель 72" / "целевой вес 72.5")
+    new_target_w = parse_target_weight_update(clean_msg)
+    if new_target_w is not None:
+        user.target_weight_kg = new_target_w
+        if user.weight_kg:
+            if new_target_w < user.weight_kg - 0.5:
+                user.goal = "cut"
+            elif new_target_w > user.weight_kg + 0.5:
+                user.goal = "bulk"
+            else:
+                user.goal = "recomp"
+        db.commit()
+        reply = (
+            f"Принято, {first_name}! Обновил твой целевой вес до **{new_target_w} кг**. "
+            f"Перестроил целевой уровень на биржевом графике, анкету и коридор КБЖУ!"
+        )
+        append_session_memory(user.id, "user", clean_msg)
+        append_session_memory(user.id, "assistant", reply)
+        return {
+            "reply": reply, "mode": "target_weight_updated",
+            "updated_target_weight_kg": new_target_w,
+            "updated_weight_kg": None, "workout_entry": None,
+            "suggested_plan": None, "target_date": None
+        }
+
 
     # 3. Универсальный ИИ-мозг (понимает любую речь, строит черновик, сохраняет в Блокнот или План)
     db_context = _build_user_context(user, db, target_date=target_date)

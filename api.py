@@ -1148,7 +1148,10 @@ def commit_chat_workout(
 def ask_personal_ai_coach(
     req: ChatMessageRequest,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
+
+
+
+db: Session = Depends(get_db)
 ):
     """Персональный ИИ-тренер: живое ведение тренировки, трёхуровневая память и прямое управление БД."""
     result = generate_coach_reply(
@@ -1220,7 +1223,9 @@ def ask_personal_ai_coach(
         "target_date": result.get("target_date"),
         "from_date": result.get("from_date"),
         "auto_timer_sec": result.get("auto_timer_sec"),
-        "updated_weight_kg": result.get("updated_weight_kg")
+        "updated_weight_kg": result.get("updated_weight_kg"),
+        "updated_target_weight_kg": result.get("updated_target_weight_kg")
+
     }
 @app.get("/coach/history")
 def get_coach_chat_history(

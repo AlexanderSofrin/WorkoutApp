@@ -525,47 +525,7 @@ async function askAiCoach(customText = null) {
                 planEl.scrollIntoView({ behavior: "smooth", block: "center" });
             }
 
-        } else if (d.mode === "live_set" && d.workout_entry) {
-            const entry = d.workout_entry;
-            entry.entries.forEach(item => {
-                workoutPlan.push({
-                    name: entry.exercise_name,
-                    done: true,
-                    sets: item.sets || 1,
-                    reps: item.reps || 1,
-                    weight: item.weight || 0
-                });
-            });
-            savePlanStorage();
-            renderPlan();
-            appendAiChat("Система", `✓ Подход (${entry.exercise_name}) добавлен в текущий план.`, "#34d399");
-
-                } else if (d.mode === "workout_logged" && Array.isArray(d.suggested_plan)) {
-            const logDate = d.target_date || document.getElementById("workoutDateInput")?.value || new Date().toLocaleDateString("sv-SE");
-            for (const item of d.suggested_plan) {
-                await fetch("/workouts/", {
-                    method: "POST",
-                    headers: authHeaders(),
-                    body: JSON.stringify({
-                        exercise_name: item.exercise_name || item.name,
-                        sets: parseInt(item.sets) || 3,
-                        reps: parseInt(item.reps) || 12,
-                        weight: parseFloat(item.weight) || 0,
-                        workout_date: logDate
-                    })
-                });
-            }
-            const schedMap = JSON.parse(localStorage.getItem("wv_scheduled_plans") || "{}");
-            if (schedMap[logDate]) {
-                delete schedMap[logDate];
-                localStorage.setItem("wv_scheduled_plans", JSON.stringify(schedMap));
-            }
-            selectedDateStr = logDate;
-            await Promise.all([loadSupport(), loadNutrition(), loadAnalytics()]);
-            appendAiChat("Система", `✓ Тренировка (${d.suggested_plan.length} поз.) сохранена в блокнот и календарь за ${logDate}.`, "#34d399");
-            if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
-
-        } else if (d.mode === "weight_updated" || d.updated_weight_kg) {
+                } else if (d.mode === "weight_updated" || d.updated_weight_kg) {
             const newW = parseFloat(d.updated_weight_kg);
             if (!Number.isNaN(newW) && newW >= 30 && newW <= 300) {
                 _wvProfile.weight = newW;
@@ -578,13 +538,40 @@ async function askAiCoach(customText = null) {
                 appendAiChat("Система", `✓ Вес обновлён до ${newW.toFixed(1)} кг во всех карточках, анкете, КБЖУ и графике.`, "#34d399");
             }
             await Promise.all([loadSupport(), loadNutrition()]);
-        }
+        } else if (d.mode === "target_weight_updated" || d.updated_target_weight_kg) {
+            const newTarget = parseFloat(d.updated_target_weight_kg);
+            if (!Number.isNaN(newTarget) && newTarget >= 35 && newTarget <= 250) {
+                const curW = _getLatestWeightValue() || _wvProfile.weight || newTarget;
+                _wvProfile.targetWeight = newTarget;
+                localStorage.setItem("wv_profile_v49", JSON.stringify(_wvProfile));
 
+                let nextDir = _wvGoalState.direction || "bulk";
+                if (newTarget < curW - 0.5) nextDir = "cut";
+                else if (newTarget > curW + 0.5) nextDir = "bulk";
+                else nextDir = "hold";
+
+                const step = _wvGoalState.intensity || 1;
+                const mCalc = _computeGoalMetrics(nextDir, step);
+                _wvGoalState = { direction: nextDir, intensity: step, prevDirection: _wvGoalState.direction, targetKcal: mCalc.kcal };
+                localStorage.setItem("wv_goal_state", JSON.stringify(_wvGoalState));
+                _recordGoalRegime(nextDir, newTarget);
+
+                _syncGoalCardsUI();
+                renderSampleMenu();
+                renderAnalyticsCards(allWorkoutsCache);
+                renderWeightTerminal();
+                appendAiChat("Система", `✓ Целевой вес обновлён до ${newTarget.toFixed(1)} кг на графике, в анкете и в расчёте КБЖУ.`, "#34d399");
+            }
+            await Promise.all([loadSupport(), loadNutrition()]);
+        }
 
     } finally {
         isSendingCoach = false;
     }
 }
+
+
+
 
 let activeRecognition = null;
 let voiceAnimFrame = null;
