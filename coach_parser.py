@@ -3,9 +3,9 @@ import re
 
 
 def parse_weight_update(text: str) -> Optional[float]:
-    """Распознаёт обновление веса в любой живой речи ('мой вес 67.5', 'обнови мой вес... встал на весы 67.300')."""
+    """Распознаёт обновление веса в любой живой речи ('55.5', '55,500', '55 500', '67.300')."""
     low = text.lower().strip()
-    if any(w in low for w in ("подход", "повтор", "раз", "гантел", "штанг", "блин", "гир")):
+    if any(w in low for w in ("подход", "повтор", "раз", "гантел", "штанг", "блин", "гир", "цел", "хочу весить", "хочу набрать", "хочу похудеть")):
         return None
 
     has_weight_intent = bool(re.search(
@@ -15,13 +15,16 @@ def parse_weight_update(text: str) -> Optional[float]:
     if not has_weight_intent:
         return None
 
-    # Ищем число 35..250 с 1–3 знаками после точки/запятой в любом месте фразы про вес
-    nums = re.findall(r"\b(\d{2,3}(?:[.,]\d{1,3})?)\b", low)
+    # Склеиваем голосовой пробел между килограммами и граммами: '55 500' -> '55.500', '67 3' -> '67.3'
+    normalized = re.sub(r"\b(\d{2,3})\s+(\d{1,3})\b", r"\1.\2", low)
+
+    nums = re.findall(r"\b(\d{2,3}(?:[.,]\d{1,3})?)\b", normalized)
     for raw_num in reversed(nums):
         val = round(float(raw_num.replace(",", ".")), 2)
         if 35.0 <= val <= 250.0:
             return val
     return None
+
 def parse_target_weight_update(text: str) -> Optional[float]:
     """Распознаёт изменение целевого веса ('поставь цель 72', 'целевой вес 72.5', 'хочу весить 72')."""
     low = text.lower().strip()
