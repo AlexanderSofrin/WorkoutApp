@@ -858,17 +858,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "workout_entry": None, "suggested_plan": None, "target_date": None
         }
 
-    if re.search(
-            r"\b(?:обнов\w*|запиш\w*|поменя\w*|измен\w*|постав\w*|зафиксир\w*)\s+(?:мой\s+|новый\s+)?целев\w*\s+вес\b",
-            low_msg):
-        reply = f"Конечно, {first_name}! Назови точную цифру целевого веса в килограммах (например: «поставь целевой вес 71»)."
-        append_session_memory(user.id, "user", clean_msg)
-        append_session_memory(user.id, "assistant", reply)
-        return {
-            "reply": reply, "mode": "chat", "updated_target_weight_kg": None,
-            "updated_weight_kg": None, "workout_entry": None,
-            "suggested_plan": None, "target_date": None
-        }
+
 
     # 2.1. Обновление целевого веса ("поставь цель 72" / "целевой вес 72.5")
     new_target_w = parse_target_weight_update(clean_msg)
@@ -897,7 +887,8 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
 
     if re.search(
             r"\b(?:обнов\w*|запиш\w*|поменя\w*|измен\w*|постав\w*|зафиксир\w*)\s+(?:мой\s+|новый\s+)?целев\w*\s+вес\b",
-            low_msg):
+            low_msg
+    ):
         reply = f"Конечно, {first_name}! Назови точную цифру целевого веса в килограммах (например: «поставь целевой вес 71»)."
         append_session_memory(user.id, "user", clean_msg)
         append_session_memory(user.id, "assistant", reply)
