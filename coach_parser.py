@@ -3,14 +3,23 @@ import re
 
 
 def parse_weight_update(text: str) -> Optional[float]:
-    """Распознаёт обновление веса атлета, например: 'мой вес 67.5' или 'вешу 68 кг'."""
-    match = re.search(
-        r"(?:мой\s+вес|вешу|вес\s+сейчас|текущий\s+вес)\s*[:=-]?\s*(\d{2,3}(?:[.,]\d{1,2})?)",
-        text.lower()
-    )
-    if match:
-        return float(match.group(1).replace(",", "."))
+    """Распознаёт обновление веса в любых живых формулировках ('мой вес 67.5', 'обнови вес до 68', 'взвесился 67,8')."""
+    low = text.lower().strip()
+    if any(w in low for w in ("подход", "повтор", "раз", "гантел", "штанг", "блин", "гир")):
+        return None
+    patterns = [
+        r"(?:обнов\w*|запиш\w*|постав\w*|измен\w*|зафиксир\w*|сохран\w*)\s+(?:мой\s+)?вес\s*(?:на|до|теперь|стал|сегодня)?\s*[:=-]?\s*(\d{2,3}(?:[.,]\d{1,2})?)",
+        r"(?:мой\s+вес|вешу|взвесил\w*|вес\s+сейчас|текущий\s+вес|вес\s+сегодня|вес\s+утром|вес\s+стал)\s*(?:на|до)?\s*[:=-]?\s*(\d{2,3}(?:[.,]\d{1,2})?)",
+        r"\bвес\s*[:=-]?\s*(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:кг)?\b",
+    ]
+    for pat in patterns:
+        match = re.search(pat, low)
+        if match:
+            val = float(match.group(1).replace(",", "."))
+            if 35.0 <= val <= 250.0:
+                return val
     return None
+
 
 
 def _parse_single_line_item(line: str) -> Optional[dict]:

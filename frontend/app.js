@@ -1370,6 +1370,45 @@ function renderSampleMenu() {
 
 
 
+function _refreshDynamicEnergyHint() {
+    const tipEl = document.getElementById("scheduleCoachTip");
+    if (!tipEl || !currentNutritionPlan) return;
+    const baseTip = currentNutritionPlan.schedule_adaptation?.coach_tip || "";
+    if (!Array.isArray(allWorkoutsCache) || allWorkoutsCache.length === 0) {
+        tipEl.textContent = baseTip;
+        return;
+    }
+    const weekAgo = new Date();
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    const byDay = {};
+    allWorkoutsCache.forEach(w => {
+        if (!w.created_at) return;
+        const dt = new Date(w.created_at);
+        if (dt >= weekAgo) {
+            const k = dt.toLocaleDateString("sv-SE");
+            if (!byDay[k]) byDay[k] = [];
+            byDay[k].push(w);
+        }
+    });
+    const daysKeys = Object.keys(byDay);
+    if (daysKeys.length === 0) {
+        tipEl.textContent = baseTip;
+        return;
+    }
+    let totalBurn7d = 0;
+    daysKeys.forEach(k => { totalBurn7d += estimateWorkoutKcal(byDay[k]); });
+    const avgDailyBurn = Math.round(totalBurn7d / 7);
+    const plannedBonus = currentNutritionPlan.daily_workout_bonus_kcal || 220;
+    const diff = avgDailyBurn - plannedBonus;
+
+    if (diff > 90) {
+        const extra = Math.round(diff / 50) * 50;
+        tipEl.innerHTML = `${baseTip}<div style="margin-top:8px; padding:7px 9px; border-radius:8px; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.35); color:#fde68a;">⚡ <strong>Энергобаланс за 7 дней (${daysKeys.length} трен.):</strong> фактический расход выше расчётного примерно на <strong>+${extra} ккал/день</strong>. Добавь порцию сложных углеводов или белка в рацион либо сократи объём подходов.</div>`;
+    } else {
+        tipEl.textContent = baseTip;
+    }
+}
+
 async function toggleMealDone(idx) {
     if (checkedMealsSet.has(idx)) checkedMealsSet.delete(idx);
     else checkedMealsSet.add(idx);
@@ -1381,8 +1420,8 @@ async function toggleMealDone(idx) {
     const rows = document.querySelectorAll("#sampleMenuList .meal-row");
     rows.forEach((row, i) => {
         if (checkedMealsSet.has(i)) {
-            const kVal = parseInt((row.querySelector(".badge")?.textContent || "0").replace(/\D/g, ""), 10) || 0;
-            consumed += kVal;
+            const mKcal = (row.querySelector(".badge")?.textContent || "").match(/(\d+)\s*ккал/i);
+            consumed += mKcal ? parseInt(mKcal[1], 10) : 0;
         }
     });
 
@@ -1404,10 +1443,11 @@ async function toggleMealDone(idx) {
     });
     const badge = document.getElementById("nutritionSyncBadge");
     if (badge) {
-        badge.textContent = "✓ Сохранено в БД";
-        setTimeout(() => { badge.textContent = ""; }, 2000);
+        badge.textContent = `✓ Сохранено (${consumed} ккал)`;
+        setTimeout(() => { badge.textContent = ""; }, 2200);
     }
 }
+
 
 
 let allWorkoutsCache = [];

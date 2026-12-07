@@ -833,16 +833,36 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "target_date": target_date, "workout_entry": None, "updated_weight_kg": None
         }
 
-    # 2. Обновление веса тела ("мой вес 67.2")
+    # 2. Обновление веса тела ("мой вес 67.2" / "обнови мой вес на 68")
     new_weight = parse_weight_update(clean_msg)
     if new_weight is not None:
         user.weight_kg = new_weight
+        today_str = _now_msk().strftime("%Y-%m-%d")
+        nutri_today = (
+            db.query(DailyNutritionLog)
+            .filter(DailyNutritionLog.user_id == user.id, DailyNutritionLog.log_date == today_str)
+            .first()
+        )
+        if nutri_today:
+            nutri_today.weight_kg = new_weight
         db.commit()
-        reply = f"Зафиксировал вес: {new_weight} кг! Двигаемся ровно к цели {user.target_weight_kg} кг."
+        reply = (
+            f"Зафиксировал вес: **{new_weight} кг**! Обновил твой профиль, пересчитал норму КБЖУ "
+            f"и поставил свежую отметку на графике. Двигаемся к цели {user.target_weight_kg} кг."
+        )
         append_session_memory(user.id, "user", clean_msg)
         append_session_memory(user.id, "assistant", reply)
         return {
             "reply": reply, "mode": "weight_updated", "updated_weight_kg": new_weight,
+            "workout_entry": None, "suggested_plan": None, "target_date": None
+        }
+
+    if re.search(r"\b(?:обнов\w*|запиш\w*|поменя\w*|измен\w*|зафиксир\w*)\s+(?:мой\s+)?вес\b", low_msg):
+        reply = f"С радостью обновлю, {first_name}! Назови или напиши точную цифру в килограммах (например: «68.2» или «мой вес 67.8»)."
+        append_session_memory(user.id, "user", clean_msg)
+        append_session_memory(user.id, "assistant", reply)
+        return {
+            "reply": reply, "mode": "chat", "updated_weight_kg": None,
             "workout_entry": None, "suggested_plan": None, "target_date": None
         }
 
