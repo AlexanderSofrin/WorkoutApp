@@ -2687,7 +2687,7 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
     const mVal = dayAnchors[d].morning;
     const dayDir = _resolveDayRegimeDir(dayAnchors[d].dt.getTime(), dir);
     const phaseChanged = dayDir !== stageDir;
-    if (phaseChanged || Math.abs(mVal - stageBase) >= 0.65) {
+    if (phaseChanged || Math.abs(mVal - stageBase) >= 0.45) {
       const b = makeBounds(stageBase, stageDir);
       stages.push({
         startIdx: stageStartIdx,
