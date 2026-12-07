@@ -1267,38 +1267,45 @@ function renderSampleMenu() {
 
     let dynamicMenu = [];
 
-    if (dir === "cut") {
-        // Динамика по ступеням сушки (1..5): чем жёстче сушка, тем меньше желтков, ниже жирность творога и меньше круп
-        const wholeEggs = step <= 2 ? 2 : 1;
-        const extraWhites = step <= 2 ? 2 : (step === 3 ? 4 : 5);
-        const curdFat = step <= 2 ? "2–5%" : (step === 3 ? "2%" : "0–1.8%");
-        const dryMult = step <= 2 ? 1.0 : (step === 3 ? 0.85 : 0.72);
+        if (dir === "cut") {
+        const isFemale = _wvProfile?.gender === "female";
+        const dryMult = step <= 2 ? 1.0 : (step === 3 ? 0.88 : 0.78);
 
-        const oatsDry = round5(55 * dryMult, 30);
+        const wheyG = isFemale ? 25 : 30;
+        const eggsLabel = isFemale
+            ? `2 варёных яйца + ${wheyG} г сывороточного протеина`
+            : (step <= 3 ? `2 варёных яйца + ${wheyG} г сывороточного протеина` : `1 яйцо, 2 белка + ${wheyG} г сывороточного протеина`);
+        const curdFat = isFemale ? (step <= 3 ? "5%" : "2–5%") : (step <= 2 ? "2–5%" : (step === 3 ? "2%" : "0–1.8%"));
+
+        const oatsDry = round5((isFemale ? 50 : 65) * dryMult, 30);
         const oatsCooked = Math.round(oatsDry * 3.0);
-        const buckDry = round5(60 * dryMult, 35);
+        const buckDry = round5((isFemale ? 50 : 65) * dryMult, 30);
         const buckCooked = Math.round(buckDry * 2.7);
-        const riceDry = round5(60 * dryMult, 35);
+        const riceDry = round5((isFemale ? 50 : 65) * dryMult, 30);
         const riceCooked = Math.round(riceDry * 2.7);
-        const meatG = round10(step >= 4 ? 190 : 170, 130);
-        const fishG = round10(step >= 4 ? 200 : 180, 140);
-        const curdG = round10(160, 120);
-        const fruitNote = step <= 2 ? " + зелёное яблоко или ягоды" : " + огурец и зелень";
+
+        const meatG = round10(isFemale ? (step >= 4 ? 145 : 130) : (step >= 4 ? 185 : 165), 110);
+        const fishG = round10(isFemale ? (step >= 4 ? 155 : 140) : (step >= 4 ? 195 : 175), 120);
+        const curdG = round10(isFemale ? 140 : 160, 110);
+
+        const fruitNote = (isFemale || step <= 2) ? " + зелёное яблоко или ягоды" : " + огурец и зелень";
+        const healthyFatNote = isFemale ? " + 15 г орехов или 1 ч.л. оливкового масла" : (step <= 3 ? " + 15 г миндаля" : "");
 
         dynamicMenu = activeMenuVariant === 2 ? [
-            { meal: "Завтрак", kcal: Math.round(kcal * 0.24), items: `Омлет из ${wholeEggs} цел. яйца и ${extraWhites} белков со шпинатом/помидором + ${step <= 2 ? "2 хлебца" : "1 хлебец"}` },
-            { meal: "Обед", kcal: Math.round(kcal * 0.32), items: `Гречка (${buckDry} г сухой / ${buckCooked} г готовой) + филе индейки (${meatG} г) + салат из овощей (200 г)` },
-            { meal: "Полдник", kcal: Math.round(kcal * 0.15), items: `Творог ${curdFat} (${curdG} г) или греческий йогурт 2% (200 мл)${fruitNote}` },
-            { meal: "Ужин", kcal: Math.round(kcal * 0.21), items: `Треска, хек или куриная грудка (${fishG} г) + брокколи / огурцы и зелень (220 г)` },
-            { meal: "На ночь (сон и ЦНС)", kcal: Math.round(kcal * 0.08), items: `Казеиновый протеин (30 г на воде) или мягкий творог 0–1.8% (130 г) за 40 мин до сна` }
+            { meal: "Завтрак", kcal: Math.round(kcal * 0.24), items: `Гречка или рисовая каша на воде (${buckDry} г сухой / ${buckCooked} г готовой) + сывороточный протеин (${wheyG} г) + ${(isFemale || step <= 2) ? "ягоды" : "корица"}` },
+            { meal: "Обед", kcal: Math.round(kcal * 0.32), items: `Булгур или гречка (${buckDry} г сухой / ${buckCooked} г готовой) + филе индейки (${meatG} г) + овощи (200 г)${healthyFatNote}` },
+            { meal: "Полдник", kcal: Math.round(kcal * 0.15), items: `Греческий йогурт ${isFemale ? "2–4%" : "2%"} (${isFemale ? 170 : 200} мл)${fruitNote}` },
+            { meal: "Ужин", kcal: Math.round(kcal * 0.21), items: `Треска, хек, кальмар или куриная грудка (${fishG} г) + брокколи / свежие овощи (220 г)` },
+            { meal: "На ночь (сон и ЦНС)", kcal: Math.round(kcal * 0.08), items: `Мягкий творог ${curdFat} (${isFemale ? 120 : 140} г) или казеиновый протеин (${wheyG} г на воде) за 40 мин до сна` }
         ] : [
-            { meal: "Завтрак", kcal: Math.round(kcal * 0.24), items: `Овсянка на воде (${oatsDry} г сухой / ${oatsCooked} г готовой) + ${wholeEggs} цел. яйца и ${extraWhites} белка` },
-            { meal: "Обед", kcal: Math.round(kcal * 0.32), items: `Бурый или белый рис (${riceDry} г сухого / ${riceCooked} г готового) + куриная грудка (${meatG} г) + овощи (200 г)` },
+            { meal: "Завтрак", kcal: Math.round(kcal * 0.24), items: `Овсянка на воде (${oatsDry} г сухой / ${oatsCooked} г готовой) + ${eggsLabel}` },
+            { meal: "Обед", kcal: Math.round(kcal * 0.32), items: `Бурый или белый рис (${riceDry} г сухого / ${riceCooked} г готового) + куриная грудка (${meatG} г) + овощи (200 г)${healthyFatNote}` },
             { meal: "Полдник", kcal: Math.round(kcal * 0.15), items: `Творог ${curdFat} (${curdG} г)${fruitNote}` },
             { meal: "Ужин", kcal: Math.round(kcal * 0.21), items: `Запечённая белая рыба или индейка (${fishG} г) + стручковая фасоль или салат (220 г)` },
-            { meal: "На ночь (сон и ЦНС)", kcal: Math.round(kcal * 0.08), items: `Казеиновый протеин (30 г на воде) — медленный белок для защиты мышц и спокойного сна` }
+            { meal: "На ночь (сон и ЦНС)", kcal: Math.round(kcal * 0.08), items: `Казеиновый протеин (${wheyG} г на воде) — медленный белок для защиты мышц и спокойного сна` }
         ];
-    } else if (dir === "hold") {
+    }
+         else if (dir === "hold") {
         // ПОДДЕРЖАНИЕ / РЕКОМПОЗИЦИЯ: сбалансированный рацион
         const oatsDry = round5(65, 45);
         const oatsCooked = Math.round(oatsDry * 3.0);
