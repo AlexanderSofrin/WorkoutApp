@@ -26,7 +26,7 @@ def parse_weight_update(text: str) -> Optional[float]:
     return None
 
 def parse_target_weight_update(text: str) -> Optional[float]:
-    """Распознаёт изменение целевого веса ('поставь цель 72', 'целевой вес 72.5', 'хочу весить 72')."""
+    """Распознаёт изменение целевого веса ('поставь цель 72', 'целевой вес 71.5', 'хочу весить 71 500')."""
     low = text.lower().strip()
     if any(w in low for w in ("подход", "повтор", "гантел", "штанг", "блин", "гир")):
         return None
@@ -38,12 +38,14 @@ def parse_target_weight_update(text: str) -> Optional[float]:
     if not has_target_intent:
         return None
 
-    nums = re.findall(r"\b(\d{2,3}(?:[.,]\d{1,3})?)\b", low)
+    normalized = re.sub(r"\b(\d{2,3})\s+(\d{1,3})\b", r"\1.\2", low)
+    nums = re.findall(r"\b(\d{2,3}(?:[.,]\d{1,3})?)\b", normalized)
     for raw_num in reversed(nums):
         val = round(float(raw_num.replace(",", ".")), 2)
         if 35.0 <= val <= 250.0:
             return val
     return None
+
 
 
 
