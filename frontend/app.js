@@ -662,6 +662,7 @@ function startAiVoice() {
         return;
     }
 
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const capsule = document.getElementById("coachInputCapsule");
     const btn = document.getElementById("aiVoiceBtn");
     const input = document.getElementById("aiCoachInput");
@@ -672,7 +673,7 @@ function startAiVoice() {
 
     if (capsule) capsule.classList.add("listening");
     if (btn) btn.classList.add("active");
-    input.placeholder = "Слушаю... говори спокойно, нажми ↑ для отправки";
+    input.placeholder = "Слушаю... говори спокойно";
     voiceEnergy = 0.45;
     startVoiceVisualizer();
 
@@ -686,7 +687,7 @@ function startAiVoice() {
                 return;
             }
             stopVoiceManual(true);
-        }, 4200);
+        }, isIOS ? 3200 : 4200);
     };
 
     const launchSession = () => {
@@ -695,7 +696,7 @@ function startAiVoice() {
         activeRecognition = recog;
         recog.lang = "ru-RU";
         recog.interimResults = true;
-        recog.continuous = true;
+        recog.continuous = !isIOS;
 
         recog.onresult = (e) => {
             if (!isVoiceIntentionalActive || voiceIgnoreResults || isSendingCoach) return;
@@ -724,12 +725,22 @@ function startAiVoice() {
             if (e.error === "not-allowed" || e.error === "service-not-allowed") {
                 isVoiceIntentionalActive = false;
                 stopVoiceVisualizer();
-                appendAiChat("Система", "Разреши доступ к микрофону в настройках браузера.", "#fb7185");
+                appendAiChat("Система", "Разреши доступ к микрофону в Настройках iPhone → Safari → Микрофон → Разрешить.", "#fb7185");
             }
         };
 
         recog.onend = () => {
             activeRecognition = null;
+            if (isIOS) {
+                const finalVal = input.value.trim();
+                isVoiceIntentionalActive = false;
+                stopVoiceVisualizer();
+                input.placeholder = "Спроси тренера или надиктуй...";
+                if (finalVal && !isFillerPhrase(finalVal) && !voiceIgnoreResults) {
+                    askAiCoach();
+                }
+                return;
+            }
             if (isVoiceIntentionalActive && !isSendingCoach && !voiceIgnoreResults) {
                 committedText = input.value.trim();
                 setTimeout(launchSession, 150);
@@ -749,6 +760,7 @@ function startAiVoice() {
 
     launchSession();
 }
+
 
 
 
