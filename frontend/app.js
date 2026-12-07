@@ -2272,26 +2272,70 @@ function updateGoalPreview() {
 }
 
 
+function _userStorageKey(baseKey) {
+    const uid = _wvProfile?.id || localStorage.getItem("wv_user_id") || "default";
+    return `${baseKey}_u${uid}`;
+}
+
 function _getGoalRegimeHistory() {
-    let list = JSON.parse(localStorage.getItem("wv_goal_regimes_v1") || "[]");
+    let list = JSON.parse(localStorage.getItem(_userStorageKey("wv_goal_regimes")) || "[]");
     if (!Array.isArray(list)) list = [];
     return list.sort((a, b) => a.ts - b.ts);
 }
 
-function _recordGoalRegime(dir, targetW, customDateIso = null) {
+function _recordGoalRegime(dir, targetW, customDateIso = null, explicitStartW = null) {
     const dateStr = customDateIso || new Date().toLocaleDateString("sv-SE");
     const ts = new Date(dateStr + "T00:00:00").getTime();
     let list = _getGoalRegimeHistory();
     const sameDayIdx = list.findIndex((r) => r.date === dateStr);
-    const entry = { date: dateStr, ts, dir, targetKg: Number(targetW) || 70.0 };
-    if (sameDayIdx >= 0) {
-        list[sameDayIdx] = entry;
-    } else {
-        list.push(entry);
-    }
+    const curW = explicitStartW !== null
+        ? Number(explicitStartW)
+        : Number(_getLatestWeightValue() || _wvProfile?.weight || 0);
+    if (!curW || curW <= 0) return;
+
+    const prevSameDir = [...list].reverse().find((r) => r.dir === dir && Number(r.startKg) > 0);
+    const startKg = explicitStartW !== null
+        ? Number(explicitStartW)
+        : (sameDayIdx >= 0 && list[sameDayIdx].startKg ? list[sameDayIdx].startKg : (prevSameDir ? prevSameDir.startKg : curW));
+
+    const entry = {
+        date: dateStr,
+        ts,
+        dir,
+        targetKg: Number(targetW) || curW,
+        startKg: Number(startKg.toFixed(1))
+    };
+    if (sameDayIdx >= 0) list[sameDayIdx] = entry;
+    else list.push(entry);
+
     list.sort((a, b) => a.ts - b.ts);
-    localStorage.setItem("wv_goal_regimes_v1", JSON.stringify(list));
+    localStorage.setItem(_userStorageKey("wv_goal_regimes"), JSON.stringify(list));
 }
+
+function _getCurrentPhaseStartWeight(curW, targetW) {
+    if (!curW || curW <= 0) return 0;
+    const dir = _wvGoalState?.direction || "recomp";
+    const list = _getGoalRegimeHistory();
+    const lastPhase = [...list].reverse().find((r) => r.dir === dir && Number(r.startKg) > 0);
+    if (lastPhase) return Number(lastPhase.startKg);
+
+    const series = _getWeightLogSeries();
+    if (series.length > 0) {
+        const vals = series
+            .map((s) => Number(s.low ?? s.close ?? s.weight ?? s.value))
+            .filter((v) => Number.isFinite(v) && v > 30);
+        if (vals.length > 0) {
+            const anchor = dir === "bulk" ? Math.min(...vals) : (dir === "cut" ? Math.max(...vals) : vals[0]);
+            if (Math.abs(anchor - curW) >= 0.2) {
+                _recordGoalRegime(dir, targetW, null, anchor);
+                return anchor;
+            }
+        }
+    }
+    return curW;
+}
+
+
 
 function _resolveDayRegimeDir(dayTs, fallbackDir) {
     const list = _getGoalRegimeHistory();
@@ -2769,10 +2813,10 @@ function _drawTriColorZone(ctx, x1, x2, lowVal, highVal, yOf, dir) {
 let _wtPulseRaf = null;
 
 function renderAnalyticsCards(entries = []) {
-  const curW = Number(_getLatestWeightValue() || _wvProfile?.weight || 68.0);
-  const targetW = Number(_wvProfile?.targetWeight || _wvProfile?.target_weight_kg || 70.0);
-  const series = _getWeightLogSeries();
-  const startW = series.length ? Number(series[0].weight || series[0].value || curW) : curW;
+  const curW = Number(_getLatestWeightValue() || _wvProfile?.weight || currentNutritionPlan?.green_corridor?.current_weight_kg || 0);
+  const targetW = Number(_wvProfile?.targetWeight || _wvProfile?.target_weight_kg || currentNutritionPlan?.green_corridor?.target_weight_kg || curW);
+  const startW = _getCurrentPhaseStartWeight(curW, targetW);
+
 
   const curEl = document.getElementById("anWeightCurrent");
   const goalEl = document.getElementById("anWeightGoalBadge");
@@ -3279,7 +3323,12 @@ async function checkAndOpenOnboarding() {
     try {
         const res = await fetch("/auth/me", { headers: authHeaders() });
         if (!res.ok) return;
-                const prof = await res.json();
+        const prof = await res.json();
+                if (prof.id) {
+            _wvProfile.id = prof.id;
+            localStorage.setItem("wv_user_id", String(prof.id));
+        }
+
         const prevW = parseFloat(_wvProfile.weight) || 0;
         if (prof.weight_kg) _wvProfile.weight = prof.weight_kg;
         if (prof.target_weight_kg) _wvProfile.targetWeight = prof.target_weight_kg;
