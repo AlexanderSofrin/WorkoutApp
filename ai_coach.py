@@ -72,15 +72,20 @@ def _clean_markdown(text: str) -> str:
 
 
 def _extract_target_date(text: str) -> str | None:
-    """Извлекает дату вида 'сегодня', 'вчера', '17 число', '24.11', '24 ноября' и возвращает YYYY-MM-DD."""
+    """Извлекает дату вида 'сегодня', 'завтра', 'послезавтра', '28 число', '24.11' и возвращает YYYY-MM-DD."""
     now = _now_msk()
     low = text.lower()
+    if "послезавтра" in low:
+        return (now + timedelta(days=2)).strftime("%Y-%m-%d")
+    if "завтра" in low:
+        return (now + timedelta(days=1)).strftime("%Y-%m-%d")
     if "сегодня" in low:
         return now.strftime("%Y-%m-%d")
     if "позавчера" in low:
         return (now - timedelta(days=2)).strftime("%Y-%m-%d")
     if "вчера" in low:
         return (now - timedelta(days=1)).strftime("%Y-%m-%d")
+
 
     months = {
         "январ": 1, "феврал": 2, "март": 3, "апрел": 4, "мая": 5, "май": 5, "мае": 5,
@@ -952,6 +957,14 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         f"  \"action\": \"chat\",\n"
         f"  \"items\": []\n"
         f"}}"
+        f"5.1 ПЛАНИРОВЩИК ТРЕНИРОВОК (строго в 2 шага):\n"
+        f"   - Шаг 1 (Составление черновика, action = \"chat\"): если атлет говорит «хочу сделать на завтра дельты: махи, жим сидя...» "
+        f"(без прямой команды «добавь в план» / «поставь в план»), НЕ сохраняй сразу! Красиво выстрой тренировку (подбери рабочие веса из его истории, "
+        f"поставь 3–4 подхода по 12–16 повторений), положи упражнения в поле \"items\" и в конце спроси: «Добавляем эту тренировку в план?».\n"
+        f"   - Шаг 2 (Сохранение в план, action = \"save_plan\"): ставь ТОЛЬКО когда атлет прямо просит «добавь в план», «поставь в план», "
+        f"«запланируй» (на завтра, на 28 число или любую дату), передав в \"items\" весь утверждённый список упражнений.\n"
+        f"   - \"save_notebook\" — ставь, если атлет просит записать уже выполненную тренировку в блокнот, журнал, дневник или базу.\n"
+
     )
 
     messages = [{"role": "system", "content": system_prompt}]
@@ -993,6 +1006,12 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             reply_text = str(parsed_obj.get("reply") or "").strip()
             action = str(parsed_obj.get("action") or "chat").strip()
             raw_items = parsed_obj.get("items")
+            want_plan_flag, want_nb_flag = _has_explicit_record_intent(low_msg, user.id, check_prev=False)
+            if want_plan_flag and action == "chat":
+                action = "save_plan"
+            elif want_nb_flag and action == "chat":
+                action = "save_notebook"
+
 
             def _safe_int(val, default_v: int) -> int:
                 m_num = re.search(r"\d+", str(val or ""))
