@@ -13,8 +13,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from db_models import User, Workout, Exercise, DailyNutritionLog
-
-from coach_parser import parse_workout_command, parse_weight_update, parse_target_weight_update, parse_batch_workout_log
+from coach_parser import parse_workout_command, parse_weight_update, parse_batch_workout_log, parse_target_weight_update
 
 
 # ==============================================================================================
@@ -896,6 +895,17 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "suggested_plan": None, "target_date": None
         }
 
+    if re.search(
+            r"\b(?:обнов\w*|запиш\w*|поменя\w*|измен\w*|постав\w*|зафиксир\w*)\s+(?:мой\s+|новый\s+)?целев\w*\s+вес\b",
+            low_msg):
+        reply = f"Конечно, {first_name}! Назови точную цифру целевого веса в килограммах (например: «поставь целевой вес 71»)."
+        append_session_memory(user.id, "user", clean_msg)
+        append_session_memory(user.id, "assistant", reply)
+        return {
+            "reply": reply, "mode": "chat", "updated_target_weight_kg": None,
+            "updated_weight_kg": None, "workout_entry": None,
+            "suggested_plan": None, "target_date": None
+        }
 
     # 3. Универсальный ИИ-мозг (понимает любую речь, строит черновик, сохраняет в Блокнот или План)
     db_context = _build_user_context(user, db, target_date=target_date)
