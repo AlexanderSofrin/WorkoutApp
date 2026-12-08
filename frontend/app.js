@@ -1303,8 +1303,7 @@ function renderSampleMenu() {
             { meal: "Ужин", kcal: Math.round(kcal * 0.21), items: `Запечённая белая рыба или индейка (${fishG} г) + стручковая фасоль или салат (220 г)` },
             { meal: "На ночь (сон и ЦНС)", kcal: Math.round(kcal * 0.08), items: `Казеиновый протеин (${wheyG} г на воде) — медленный белок для защиты мышц и спокойного сна` }
         ];
-    }
-         else if (dir === "hold") {
+            } else if (dir === "hold") {
         // ПОДДЕРЖАНИЕ / РЕКОМПОЗИЦИЯ: сбалансированный рацион
         const oatsDry = round5(65, 45);
         const oatsCooked = Math.round(oatsDry * 3.0);
@@ -1317,18 +1316,20 @@ function renderSampleMenu() {
         const curdG = round10(170, 120);
 
         dynamicMenu = activeMenuVariant === 2 ? [
-            { meal: "Завтрак", kcal: Math.round(kcal * 0.27), items: `Омлет из 3 целых яиц с зеленью + 2 тоста из цельнозернового хлеба + сыр 20 г` },
-            { meal: "Обед", kcal: Math.round(kcal * 0.35), items: `Макароны твёрдых сортов (${pastaDry} г сухих / ${pastaCooked} г готовых) + индейка (${meatG} г) + салат` },
-            { meal: "Полдник", kcal: Math.round(kcal * 0.16), items: `Греческий йогурт 4% (220 мл) + банан или горсть орехов (20 г)` },
-            { meal: "Ужин", kcal: Math.round(kcal * 0.22), items: `Куриное филе или рыба (${Math.max(meatG - 15, 100)} г) + запечённый картофель (${potatoG} г) + овощи` }
+            { meal: "Завтрак", kcal: Math.round(kcal * 0.25), items: `Омлет из 3 целых яиц с зеленью + 2 тоста из цельнозернового хлеба + сыр 20 г` },
+            { meal: "Обед", kcal: Math.round(kcal * 0.33), items: `Макароны твёрдых сортов (${pastaDry} г сухих / ${pastaCooked} г готовых) + индейка (${meatG} г) + салат` },
+            { meal: "Полдник", kcal: Math.round(kcal * 0.15), items: `Греческий йогурт 4% (220 мл) + банан или горсть орехов (20 г)` },
+            { meal: "Ужин", kcal: Math.round(kcal * 0.20), items: `Куриное филе или рыба (${Math.max(meatG - 15, 100)} г) + запечённый картофель (${potatoG} г) + овощи` },
+            { meal: "На ночь (сон и ЦНС)", kcal: Math.round(kcal * 0.07), items: `Казеиновый протеин (30 г на воде) — медленный белок для восстановления мышц и спокойного сна` }
         ] : [
-            { meal: "Завтрак", kcal: Math.round(kcal * 0.27), items: `Овсянка (${oatsDry} г сухой / ${oatsCooked} г готовой) + 3 варёных яйца + ягоды` },
-            { meal: "Обед", kcal: Math.round(kcal * 0.35), items: `Рис или гречка (${riceDry} г сухой / ${riceCooked} г готовой) + куриная грудка (${meatG} г) + салат` },
-            { meal: "Полдник", kcal: Math.round(kcal * 0.16), items: `Творог 5% (${curdG} г) + яблоко или киви` },
-            { meal: "Ужин", kcal: Math.round(kcal * 0.22), items: `Запечённая рыба или нежирная говядина (${Math.max(meatG - 15, 100)} г) + тушёные овощи (180 г)` }
+            { meal: "Завтрак", kcal: Math.round(kcal * 0.25), items: `Овсянка (${oatsDry} г сухой / ${oatsCooked} г готовой) + 3 варёных яйца + ягоды` },
+            { meal: "Обед", kcal: Math.round(kcal * 0.33), items: `Рис или гречка (${riceDry} г сухой / ${riceCooked} г готовой) + куриная грудка (${meatG} г) + салат` },
+            { meal: "Полдник", kcal: Math.round(kcal * 0.15), items: `Творог 5% (${curdG} г) + яблоко или киви` },
+            { meal: "Ужин", kcal: Math.round(kcal * 0.20), items: `Запечённая рыба или нежирная говядина (${Math.max(meatG - 15, 100)} г) + тушёные овощи (180 г)` },
+            { meal: "На ночь (сон и ЦНС)", kcal: Math.round(kcal * 0.07), items: `Казеиновый протеин (30 г на воде) — медленный белок для защиты мышц и спокойного сна` }
         ];
     } else {
-        // НАБОР МАССЫ (1..5): на 4-5 ступени (Атлет/Профи) добавляем более плотные продукты (4 яйца, творог 5-9%, больше орехов/сложных углей)
+        // НАБОР МАССЫ (1..5)
         const isHeavyBulk = step >= 4;
         const eggsCount = isHeavyBulk ? 4 : 3;
         const curdFat = isHeavyBulk ? "5–9%" : "5%";
@@ -1345,34 +1346,34 @@ function renderSampleMenu() {
         const curdG = round10(190, 130);
 
         dynamicMenu = activeMenuVariant === 2 ? [
-            { meal: "Завтрак", kcal: Math.round(kcal * 0.27), items: `Омлет из ${eggsCount} целых яиц + 2 тоста с сыром (30 г) + банан и ${nutsG} г орехов` },
-            { meal: "Обед", kcal: Math.round(kcal * 0.35), items: `Макароны твёрдых сортов (${pastaDry} г сухих / ${pastaCooked} г готовых) + говядина или индейка (${meatG} г) + овощи` },
-            { meal: "Полдник", kcal: Math.round(kcal * 0.16), items: `${isHeavyBulk ? "Протеин / гейнер на молоке (300 мл)" : "Сывороточный протеин или кефир (250 мл)"} + банан + хлебцы / овсяное печенье` },
-            { meal: "Ужин", kcal: Math.round(kcal * 0.22), items: `Куриное филе или красная рыба (${Math.max(meatG - 10, 110)} г) + картофель (${potatoG} г) + салат с оливковым маслом` }
+            { meal: "Завтрак", kcal: Math.round(kcal * 0.25), items: `Омлет из ${eggsCount} целых яиц + 2 тоста с сыром (30 г) + банан и ${nutsG} г орехов` },
+            { meal: "Обед", kcal: Math.round(kcal * 0.33), items: `Макароны твёрдых сортов (${pastaDry} г сухих / ${pastaCooked} г готовых) + говядина или индейка (${meatG} г) + овощи` },
+            { meal: "Полдник", kcal: Math.round(kcal * 0.15), items: `${isHeavyBulk ? "Протеин / гейнер на молоке (300 мл)" : "Сывороточный протеин или кефир (250 мл)"} + банан + хлебцы / овсяное печенье` },
+            { meal: "Ужин", kcal: Math.round(kcal * 0.20), items: `Куриное филе или красная рыба (${Math.max(meatG - 10, 110)} г) + картофель (${potatoG} г) + салат с оливковым маслом` },
+            { meal: "На ночь (сон и ЦНС)", kcal: Math.round(kcal * 0.07), items: `Казеиновый протеин (30 г на воде) — медленный белок для ночного анаболизма и сна` }
         ] : [
-            { meal: "Завтрак", kcal: Math.round(kcal * 0.27), items: `Овсянка (${oatsDry} г сухой / ${oatsCooked} г готовой) + ${eggsCount} целых яйца + банан и орехи (${nutsG} г)` },
-            { meal: "Обед", kcal: Math.round(kcal * 0.35), items: `Рис или гречка (${riceDry} г сухой / ${riceCooked} г готовой) + куриная грудка (${meatG} г) + свежий салат` },
-            { meal: "Полдник", kcal: Math.round(kcal * 0.16), items: `Творог ${curdFat} (${curdG} г) с мёдом/ягодами + банан` },
-            { meal: "Ужин", kcal: Math.round(kcal * 0.22), items: `Нежирная говядина или рыба (${Math.max(meatG - 10, 110)} г) + гречка/рис (${Math.round(riceDry * 0.65)} г сухой / ${Math.round(riceDry * 0.65 * 2.7)} г готовой) + овощи` }
+            { meal: "Завтрак", kcal: Math.round(kcal * 0.25), items: `Овсянка (${oatsDry} г сухой / ${oatsCooked} г готовой) + ${eggsCount} целых яйца + банан и орехи (${nutsG} г)` },
+            { meal: "Обед", kcal: Math.round(kcal * 0.33), items: `Рис или гречка (${riceDry} г сухой / ${riceCooked} г готовой) + куриная грудка (${meatG} г) + свежий салат` },
+            { meal: "Полдник", kcal: Math.round(kcal * 0.15), items: `Творог ${curdFat} (${curdG} г) с мёдом/ягодами + банан` },
+            { meal: "Ужин", kcal: Math.round(kcal * 0.20), items: `Нежирная говядина или рыба (${Math.max(meatG - 10, 110)} г) + гречка/рис (${Math.round(riceDry * 0.65)} г сухой / ${Math.round(riceDry * 0.65 * 2.7)} г готовой) + овощи` },
+            { meal: "На ночь (сон и ЦНС)", kcal: Math.round(kcal * 0.07), items: `Казеиновый протеин (30 г на воде) — медленный белок для защиты мышц и спокойного сна` }
         ];
     }
 
     list.innerHTML = "";
-    dynamicMenu.forEach((item, idx) => {
-        const isDone = checkedMealsSet.has(idx);
+    dynamicMenu.forEach((item) => {
         const row = document.createElement("div");
-        row.className = "meal-row" + (isDone ? " done" : "");
-        row.style.cursor = "pointer";
-        row.onclick = () => toggleMealDone(idx);
+        row.className = "meal-row";
         row.innerHTML =
-            `<div style="display:flex; align-items:center; gap:10px;">` +
-            `<input type="checkbox" ${isDone ? "checked" : ""} style="width:18px; height:18px; pointer-events:none;">` +
-            `<div><strong style="color:#e2e8f0; font-size:13px;">${item.meal}</strong><div style="font-size:12px; color:#94a3b8;">${item.items}</div></div>` +
+            `<div style="flex:1; padding-right:10px;">` +
+            `<strong style="color:#e2e8f0; font-size:13px;">${item.meal}</strong>` +
+            `<div style="font-size:12px; color:#94a3b8; margin-top:2px;">${item.items}</div>` +
             `</div>` +
             `<span class="badge" style="white-space:nowrap;">${item.kcal} ккал</span>`;
         list.appendChild(row);
     });
 }
+
 
 
 
