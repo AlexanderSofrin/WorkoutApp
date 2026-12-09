@@ -1699,8 +1699,12 @@ async function loadAnalytics() {
         const streakEl = document.getElementById("weeklyStreakVal");
         if (streakEl) streakEl.textContent = `${uniqueDays7.size} / 4`;
 
+        if (typeof _refreshDynamicEnergyHint === "function") {
+            _refreshDynamicEnergyHint();
+        }
         renderCalendar();
         renderCalDayDetails(selectedDateStr);
+
 
         const histBody = document.getElementById("historyTableBody");
         if (histBody) {
