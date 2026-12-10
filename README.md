@@ -60,7 +60,7 @@ flowchart TD
 
 1. **Клонировать репозиторий:**
    ```bash
-   git clone https://github.com
+   git clone https://github.com/AlexanderSofrin/WorkoutApp.git
    cd WorkoutApp
    ```
 
