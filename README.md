@@ -95,6 +95,12 @@ flowchart TD
 
 ---
 
-## 📸 Интерфейс приложения
+## 📸 Интерфейс приложения (PWA)
 
-> *(Скриншоты интерфейса находятся в папке `docs/`: 3D-карта участника, биржевой терминал веса, ИИ-тренерская и конструктор питания)*
+| Профиль и Club Pass | Биржевой терминал веса (Canvas) | ИИ-тренерская (GigaChat-Pro) |
+| :---: | :---: | :---: |
+| <img src="docs/club_pass.jpg" width="240" alt="Club Pass"> | <img src="docs/weight_terminal.jpg" width="240" alt="Weight Terminal"> | <img src="docs/ai_coach.jpg" width="240" alt="AI Coach"> |
+
+| Календарь и тоннаж | Конструктор питания и КБЖУ |
+| :---: | :---: |
+| <img src="docs/calendar.jpg" width="240" alt="Calendar"> | <img src="docs/nutrition.jpg" width="240" alt="Nutrition"> |
