@@ -1005,7 +1005,7 @@ def get_psychological_support(
     elif style == "zodiac":
         tone_note = f"Архетип дня ({zodiac_info['sign']}, стихия: {zodiac_info['element']}): {zodiac_info['tip']}"
     else:
-        tone_note = "Инженерный фокус: дисциплина без суеты, контроль суставов и плавный рост накопительного капитала."
+        tone_note = "Фокус дня: дисциплина без суеты, контроль техники и плавный рост твоей формы."
 
     return {
         "athlete": name,
