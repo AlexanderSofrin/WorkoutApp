@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0f19">
     <link rel="manifest" href="manifest.json">
     <title>Workout Vault</title>
-    <link rel="stylesheet" href="style.css?v=98">
+    <link rel="stylesheet" href="style.css?v=99">
     <style>
         html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
         input, select, textarea, .wv-capsule input { font-size: 16px !important; }
@@ -499,18 +499,22 @@
                 <div id="anWeightSubtext" style="font-size:11.5px; color:#94a3b8; margin-top:7px;">Динамика и коридор синхронизированы с графиком</div>
             </div>
 
-            <div class="card" style="border-left: 4px solid #fbbf24; margin-bottom: 12px; padding: 14px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <div class="card" style="border-left: 4px solid #fbbf24; margin-bottom: 12px; padding: 12px 14px;">
+                <div onclick="const b=document.getElementById('topRecordsAccBody'), a=document.getElementById('topRecordsAccArrow'); const open=b.style.display==='none'; b.style.display=open?'block':'none'; a.style.transform=open?'rotate(180deg)':'rotate(0deg)';"
+                     style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
                     <div>
-                        <div style="font-size:10px; font-weight:800; letter-spacing:1.4px; color:#fbbf24; text-transform:uppercase;">ПРОГРЕСС СИЛЫ</div>
-                        <h2 style="font-size:17px; color:#f8fafc; margin:2px 0 0;">Ключевые движения</h2>
+                        <div style="font-size:10px; font-weight:800; letter-spacing:1.4px; color:#fbbf24; text-transform:uppercase;">ПРОГРЕСС СИЛЫ • ТОП-3 ИЗ БАЗЫ</div>
+                        <h2 style="font-size:16px; color:#f8fafc; margin:2px 0 0;">Ключевые движения</h2>
                     </div>
-                    <span style="font-size:11px; color:#94a3b8;">Топ-3 из базы</span>
+                    <span id="topRecordsAccArrow" style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:9px; background:rgba(251,191,36,0.14); border:1px solid rgba(251,191,36,0.45); color:#fbbf24; font-size:12px; font-weight:900; transition:transform 0.2s;">▼</span>
                 </div>
-                <div id="topRecordsCards" style="display:grid; grid-template-columns:1fr; gap:8px;">
-                    <div style="color:#64748b; font-size:12px;">Загрузка показателей...</div>
+                <div id="topRecordsAccBody" style="display:none; margin-top:10px; border-top:1px solid #1e293b; padding-top:10px;">
+                    <div id="topRecordsCards" style="display:grid; grid-template-columns:1fr; gap:8px;">
+                        <div style="color:#64748b; font-size:12px;">Загрузка показателей...</div>
+                    </div>
                 </div>
             </div>
+
 
             <div class="card" style="margin-bottom: 12px; padding: 12px 14px;">
                 <div onclick="const b=document.getElementById('vaultStatsAccBody'), a=document.getElementById('vaultStatsAccArrow'); const open=b.style.display==='none'; b.style.display=open?'block':'none'; a.style.transform=open?'rotate(180deg)':'rotate(0deg)';"
@@ -974,7 +978,7 @@
     </div>
 </div>
 
-<script src="app.js?v=98"></script>
+<script src="app.js?v=99"></script>
 
 
 
