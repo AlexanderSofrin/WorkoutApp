@@ -2877,7 +2877,6 @@ function renderAnalyticsCards(entries = []) {
   const targetW = Number(_wvProfile?.targetWeight || _wvProfile?.target_weight_kg || currentNutritionPlan?.green_corridor?.target_weight_kg || curW);
   const startW = _getCurrentPhaseStartWeight(curW, targetW);
 
-
   const curEl = document.getElementById("anWeightCurrent");
   const goalEl = document.getElementById("anWeightGoalBadge");
   const barEl = document.getElementById("anWeightProgressBar");
@@ -2906,7 +2905,7 @@ function renderAnalyticsCards(entries = []) {
 
   const stats = {};
   entries.forEach((item) => {
-    const rawName = (item.exercise || item.name || "").trim();
+    const rawName = (item.exercise_name || item.exercise || item.name || "").trim();
     if (!rawName) return;
     const key = rawName.toLowerCase();
     const w = Number(item.weight_kg ?? item.weight ?? 0);
@@ -2922,7 +2921,7 @@ function renderAnalyticsCards(entries = []) {
   });
 
   const top3 = Object.values(stats)
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => (b.count - a.count) || (b.maxWeight - a.maxWeight))
     .slice(0, 3);
 
   box.innerHTML = top3.map((ex, i) => {
@@ -2941,6 +2940,7 @@ function renderAnalyticsCards(entries = []) {
       </div>`;
   }).join("");
 }
+
 
 
 function renderWeightTerminal() {
