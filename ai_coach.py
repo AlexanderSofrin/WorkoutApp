@@ -812,6 +812,39 @@ def _has_explicit_record_intent(low_msg: str, user_id: int, check_prev: bool = T
                 want_notebook = True
     return want_plan, want_notebook
 
+def _extract_items_from_text(text: str) -> list[dict]:
+    """Страховка: вытаскивает нумерованный список упражнений из последнего ответа тренера, если буфер пуст."""
+    items: list[dict] = []
+    if not text:
+        return items
+    for line in text.splitlines():
+        m_num = re.match(r"^\s*\d+[\.\)]\s+(.+)$", line.strip())
+        if not m_num:
+            continue
+        raw_line = re.sub(r"\*+", "", m_num.group(1)).strip()
+        parts = raw_line.split(":", 1)
+        ex_name = parts[0].strip(" .,-—–")
+        if len(ex_name) < 3:
+            continue
+        tail = parts[1] if len(parts) > 1 else raw_line
+        segments = re.split(r"\)\s*,\s*|;\s*", tail)
+        for seg in segments:
+            seg_clean = seg.strip()
+            if not seg_clean:
+                continue
+            w_m = re.search(r"(\d+(?:[.,]\d+)?)\s*кг", seg_clean.lower())
+            weight = float(w_m.group(1).replace(",", ".")) if w_m else 0.0
+            sr_matches = re.findall(r"(\d+)\s*[xх×\*]\s*(\d+)", seg_clean.lower())
+            if sr_matches:
+                for s_str, r_str in sr_matches:
+                    items.append({
+                        "name": ex_name,
+                        "exercise_name": ex_name,
+                        "sets": int(s_str),
+                        "reps": int(r_str),
+                        "weight": weight
+                    })
+    return items
 
 
 def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn=None,
@@ -1066,7 +1099,15 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                         "weight": _safe_float(it.get("weight"))
                     })
 
-            if not raw_norm and action in ("save_notebook", "save_plan") and current_items:
+            if not raw_norm and action in ("save_notebook", "save_plan"):
+                source_items = list(current_items)
+                if not source_items:
+                    for msg_item in reversed(_CHAT_WINDOWS.get(user.id, [])):
+                        if msg_item.get("role") == "assistant":
+                            parsed_from_chat = _extract_items_from_text(msg_item.get("content", ""))
+                            if parsed_from_chat:
+                                source_items = parsed_from_chat
+                                break
                 raw_norm = [
                     {
                         "name": (it.get("exercise_name") or it.get("name") or "").strip(),
@@ -1075,7 +1116,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                         "reps": _safe_int(it.get("reps"), 12),
                         "weight": _safe_float(it.get("weight"))
                     }
-                    for it in current_items if (it.get("exercise_name") or it.get("name"))
+                    for it in source_items if (it.get("exercise_name") or it.get("name"))
                 ]
 
             norm_items = _compact_items(raw_norm, is_done=(action != "save_plan"))
@@ -1086,7 +1127,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
                 ton_note = f", тоннаж **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
                 plan_date = saved_date or _now_msk().strftime("%Y-%m-%d")
-                final_reply = reply_text or (
+                final_reply = (
                         f"**Поставил тренировку в «План» на {plan_date} ({total_sets} подх.{ton_note}):**\n\n"
                         + "\n".join(lines)
                 )
@@ -1104,7 +1145,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 ton_note = f", общий тоннаж — **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
                 compress_session_memory(user.id, f"Записана тренировка в блокнот: {total_sets} подх.{ton_note}")
                 _LAST_LOGGED_SESSION[user.id] = list(norm_items)
-                final_reply = reply_text or (
+                final_reply = (
                         f"**Записал тренировку ({total_sets} подх.{ton_note}) в блокнот и календарь!**\n\n"
                         + "\n".join(lines)
                 )
