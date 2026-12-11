@@ -3354,11 +3354,20 @@ async function checkAndOpenOnboarding() {
             localStorage.setItem("wv_goal_state", JSON.stringify(_wvGoalState));
         }
         localStorage.setItem("wv_profile_v49", JSON.stringify(_wvProfile));
+        localStorage.setItem("wv_shift_mode_v1", payload.work_schedule || "5/2");
+        if (!localStorage.getItem("wv_shift_anchor_2x2")) {
+            localStorage.setItem("wv_shift_anchor_2x2", new Date().toLocaleDateString("sv-SE"));
+        }
+
+        if (prof.work_schedule && !localStorage.getItem("wv_shift_mode_v1")) {
+        localStorage.setItem("wv_shift_mode_v1", prof.work_schedule);
+        }
         if (prof.weight_kg && Math.abs(prevW - prof.weight_kg) > 2.0) {
             localStorage.removeItem("wv_weight_logs_v1");
             _recordWeightBar(prof.weight_kg);
         }
         _syncGoalCardsUI();
+
         renderWeightTerminal();
 
 
@@ -3570,6 +3579,191 @@ function renderKcalAutoModal() {
     } else {
         const milkHint = remCarbs >= 60 ? " Для лёгкости ЖКТ часть углеводов удобно закрыть протеином на 350 мл молока (~210 ккал)." : "";
         tipEl.innerHTML = `⚡ <strong>До конца дня осталось добрать ~${remKcal} ккал</strong> (Б: ${remProt} г / У: ${remCarbs} г). Ближайший приём: <strong>${nextMeal ? nextMeal.name : "Ужин"}</strong>.${milkHint}`;
+    }
+}
+// === УНИВЕРСАЛЬНЫЙ ОРГАНАЙЗЕР ГРАФИКОВ (ЧАСТЬ 1/2) ===
+let _shiftCalYear = new Date().getFullYear();
+let _shiftCalMonth = new Date().getMonth();
+let _shiftSelectedDate = new Date().toLocaleDateString("sv-SE");
+const _ruProdCalCache = {};
+
+async function _ensureRuProdCalendar(year) {
+    const key = `wv_ru_prod_cal_${year}`;
+    if (_ruProdCalCache[year]) return _ruProdCalCache[year];
+    const saved = localStorage.getItem(key);
+    if (saved && saved.length >= 365) { _ruProdCalCache[year] = saved; return saved; }
+    try {
+        const apiUrl = "https://" + "isdayoff.ru/api/getdata?year=" + year + "&pre=0";
+        const res = await fetch(apiUrl);
+
+        if (res.ok) {
+            const raw = (await res.text()).trim();
+            if (/^[0124]{365,366}$/.test(raw)) { localStorage.setItem(key, raw); _ruProdCalCache[year] = raw; return raw; }
+        }
+    } catch (e) {}
+    return null;
+}
+
+function _isOfficialRuNonWorkingDay(dateStr) {
+    const [yStr, mStr, dStr] = dateStr.split("-");
+    const year = parseInt(yStr, 10);
+    const dt = new Date(year, parseInt(mStr, 10) - 1, parseInt(dStr, 10));
+    const mapStr = _ruProdCalCache[year] || localStorage.getItem(`wv_ru_prod_cal_${year}`);
+    if (mapStr && mapStr.length >= 365) {
+        const dayIdx = Math.round((dt - new Date(year, 0, 1)) / 86400000);
+        if (mapStr[dayIdx] === "1") return true;
+        if (mapStr[dayIdx] === "0" || mapStr[dayIdx] === "2") return false;
+    }
+    const baseHolidays = ["01-01","01-02","01-03","01-04","01-05","01-06","01-07","01-08","02-23","03-08","05-01","05-09","06-12","11-04"];
+    return dt.getDay() === 0 || dt.getDay() === 6 || baseHolidays.includes(`${mStr}-${dStr}`);
+}
+
+function _isRuStateHolidayBadge(dateStr) {
+    const baseHolidays = ["01-01","01-02","01-03","01-04","01-05","01-06","01-07","01-08","02-23","03-08","05-01","05-09","06-12","11-04"];
+    return baseHolidays.includes(dateStr.slice(5));
+}
+
+async function openShiftPlannerModal() {
+    const m = document.getElementById("shiftPlannerModal");
+    if (!m) return;
+    const mode = localStorage.getItem("wv_shift_mode_v1") || "5/2";
+    const modeSel = document.getElementById("shiftModeSelect");
+    if (modeSel) modeSel.value = mode;
+    const anchorInp = document.getElementById("shiftAnchorDateInp");
+    if (anchorInp) anchorInp.value = localStorage.getItem("wv_shift_anchor_2x2") || new Date().toLocaleDateString("sv-SE");
+    _toggleShiftAnchorVisibility(mode);
+    m.classList.remove("hidden");
+    m.style.display = "flex";
+    renderShiftPlannerCalendar();
+    await _ensureRuProdCalendar(_shiftCalYear);
+    renderShiftPlannerCalendar();
+}
+
+function closeShiftPlannerModal() {
+    const m = document.getElementById("shiftPlannerModal");
+    if (m) { m.classList.add("hidden"); m.style.display = "none"; }
+}
+// === УНИВЕРСАЛЬНЫЙ ОРГАНАЙЗЕР ГРАФИКОВ (ЧАСТЬ 2/2) ===
+function _toggleShiftAnchorVisibility(mode) {
+    const wrap = document.getElementById("shiftAnchorWrap");
+    if (wrap) wrap.style.display = ["2/2", "3/3", "1/3"].includes(mode) ? "flex" : "none";
+}
+
+function changeShiftScheduleMode(mode) {
+    localStorage.setItem("wv_shift_mode_v1", mode);
+    _toggleShiftAnchorVisibility(mode);
+    renderShiftPlannerCalendar();
+}
+
+function setShiftAnchorDate(dateIso) {
+    if (dateIso) { localStorage.setItem("wv_shift_anchor_2x2", dateIso); renderShiftPlannerCalendar(); }
+}
+
+async function changeShiftCalMonth(delta) {
+    _shiftCalMonth += delta;
+    if (_shiftCalMonth < 0) { _shiftCalMonth = 11; _shiftCalYear--; }
+    else if (_shiftCalMonth > 11) { _shiftCalMonth = 0; _shiftCalYear++; }
+    renderShiftPlannerCalendar();
+    await _ensureRuProdCalendar(_shiftCalYear);
+    renderShiftPlannerCalendar();
+}
+
+function _getDayWorkStatus(dateStr) {
+    const mode = localStorage.getItem("wv_shift_mode_v1") || "5/2";
+    const isHoliday = _isRuStateHolidayBadge(dateStr);
+    if (mode === "free") return { isWork: false, isHoliday };
+    if (mode === "5/2") return { isWork: !_isOfficialRuNonWorkingDay(dateStr), isHoliday };
+    const anchor = localStorage.getItem("wv_shift_anchor_2x2") || new Date().toLocaleDateString("sv-SE");
+    const diff = Math.round((new Date(dateStr + "T00:00:00") - new Date(anchor + "T00:00:00")) / 86400000);
+    if (mode === "2/2") { const m = ((diff % 4) + 4) % 4; return { isWork: m === 0 || m === 1, isHoliday }; }
+    if (mode === "3/3") { const m = ((diff % 6) + 6) % 6; return { isWork: m >= 0 && m <= 2, isHoliday }; }
+    if (mode === "1/3") { const m = ((diff % 4) + 4) % 4; return { isWork: m === 0, isHoliday }; }
+    return { isWork: false, isHoliday };
+}
+
+function selectShiftDay(dateStr) { _shiftSelectedDate = dateStr; renderShiftPlannerCalendar(); }
+
+function addShiftDayTask() {
+    const inp = document.getElementById("shiftNewTaskInput");
+    const txt = (inp?.value || "").trim();
+    if (!txt) return;
+    const allTasks = JSON.parse(localStorage.getItem("wv_daily_tasks_v1") || "{}");
+    if (!Array.isArray(allTasks[_shiftSelectedDate])) allTasks[_shiftSelectedDate] = [];
+    allTasks[_shiftSelectedDate].push({ text: txt, done: false });
+    localStorage.setItem("wv_daily_tasks_v1", JSON.stringify(allTasks));
+    inp.value = "";
+    renderShiftPlannerCalendar();
+}
+
+function toggleShiftTask(idx) {
+    const allTasks = JSON.parse(localStorage.getItem("wv_daily_tasks_v1") || "{}");
+    if (allTasks[_shiftSelectedDate]?.[idx]) {
+        allTasks[_shiftSelectedDate][idx].done = !allTasks[_shiftSelectedDate][idx].done;
+        localStorage.setItem("wv_daily_tasks_v1", JSON.stringify(allTasks));
+        renderShiftPlannerCalendar();
+    }
+}
+
+function deleteShiftTask(idx) {
+    const allTasks = JSON.parse(localStorage.getItem("wv_daily_tasks_v1") || "{}");
+    if (allTasks[_shiftSelectedDate]) {
+        allTasks[_shiftSelectedDate].splice(idx, 1);
+        localStorage.setItem("wv_daily_tasks_v1", JSON.stringify(allTasks));
+        renderShiftPlannerCalendar();
+    }
+}
+
+function renderShiftPlannerCalendar() {
+    const grid = document.getElementById("shiftCalendarGrid");
+    const title = document.getElementById("shiftCalMonthTitle");
+    if (!grid || !title) return;
+
+    const monthsRu = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+    title.textContent = `${monthsRu[_shiftCalMonth]} ${_shiftCalYear}`;
+
+    const allTasks = JSON.parse(localStorage.getItem("wv_daily_tasks_v1") || "{}");
+    const schedMap = JSON.parse(localStorage.getItem("wv_scheduled_plans") || "{}");
+    const workoutDates = new Set(allWorkoutsCache.map(w => w.created_at ? new Date(w.created_at).toLocaleDateString("sv-SE") : ""));
+    const firstDay = new Date(_shiftCalYear, _shiftCalMonth, 1).getDay();
+    const startOffset = firstDay === 0 ? 6 : firstDay - 1;
+    const daysInMonth = new Date(_shiftCalYear, _shiftCalMonth + 1, 0).getDate();
+
+    grid.innerHTML = "";
+    for (let i = 0; i < startOffset; i++) grid.innerHTML += `<div></div>`;
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dStr = `${_shiftCalYear}-${String(_shiftCalMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const st = _getDayWorkStatus(dStr);
+        const hasWorkout = workoutDates.has(dStr);
+        const hasPlan = !hasWorkout && Array.isArray(schedMap[dStr]) && schedMap[dStr].length > 0;
+        const hasTasks = Array.isArray(allTasks[dStr]) && allTasks[dStr].length > 0;
+
+        let bg = "#0f172a", border = "1px solid #1e293b", color = "#e2e8f0";
+        if (st.isHoliday && !st.isWork) { bg = "rgba(244,63,94,0.16)"; border = "1px solid rgba(244,63,94,0.5)"; color = "#fda4af"; }
+        else if (st.isWork) { bg = "rgba(245,158,11,0.16)"; border = "1px solid rgba(245,158,11,0.5)"; color = "#fbbf24"; }
+        if (dStr === _shiftSelectedDate) border = "2px solid #00ff88";
+
+        const dots = [
+            hasWorkout ? `<span style="width:4px;height:4px;border-radius:50%;background:#34d399;"></span>` : "",
+            hasPlan ? `<span style="width:4px;height:4px;border-radius:50%;background:#c084fc;"></span>` : "",
+            hasTasks ? `<span style="width:4px;height:4px;border-radius:50%;background:#38bdf8;"></span>` : ""
+        ].join("");
+
+        grid.innerHTML += `<button type="button" onclick="selectShiftDay('${dStr}')" style="background:${bg}; border:${border}; border-radius:9px; padding:5px 2px; cursor:pointer; color:${color}; font-size:12px; font-weight:700;"><div>${day}</div><div style="display:flex; justify-content:center; gap:2px; height:5px; margin-top:2px;">${dots}</div></button>`;
+    }
+
+    const parts = _shiftSelectedDate.split("-");
+    const selSt = _getDayWorkStatus(_shiftSelectedDate);
+    const statusLabel = selSt.isWork ? (selSt.isHoliday ? "🟠 Смена в праздник" : "🟠 Рабочий день") : (selSt.isHoliday ? "🔴 Гос. праздник РФ" : "🟢 Выходной день");
+    const hdr = document.getElementById("shiftSelectedDayHeader");
+    if (hdr) hdr.textContent = `${parts[2]}.${parts[1]}.${parts[0]} • ${statusLabel}`;
+
+    const listEl = document.getElementById("shiftDayTasksList");
+    if (listEl) {
+        const dayTasks = allTasks[_shiftSelectedDate] || [];
+        listEl.innerHTML = dayTasks.length === 0
+            ? `<div style="color:#64748b; font-size:11.5px;">Задач на этот день пока нет.</div>`
+            : dayTasks.map((t, idx) => `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 0; border-bottom:1px solid #1e293b;"><label style="display:flex; align-items:center; gap:7px; cursor:pointer; flex:1; margin:0; text-decoration:${t.done ? "line-through" : "none"}; color:${t.done ? "#64748b" : "#f1f5f9"};"><input type="checkbox" ${t.done ? "checked" : ""} onchange="toggleShiftTask(${idx})" style="width:15px; height:15px; margin:0; accent-color:#00ff88;"><span>${escapeHtml(t.text)}</span></label><button type="button" onclick="deleteShiftTask(${idx})" style="background:none; border:none; color:#fb7185; cursor:pointer; font-size:13px;">✕</button></div>`).join("");
     }
 }
 
