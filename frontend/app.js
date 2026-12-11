@@ -1360,19 +1360,36 @@ function renderSampleMenu() {
         ];
     }
 
-    list.innerHTML = "";
-    dynamicMenu.forEach((item) => {
+        list.innerHTML = "";
+    dynamicMenu.forEach((item, idx) => {
+        const isDone = checkedMealsSet.has(idx);
         const row = document.createElement("div");
         row.className = "meal-row";
+        row.style.cssText = isDone
+            ? "border-color:rgba(0,255,136,0.45); background:rgba(16,185,129,0.08); transition:all 0.2s ease;"
+            : "transition:all 0.2s ease;";
+
+        const btnStyle = isDone
+            ? "background:linear-gradient(135deg,#00ff88,#10b981); color:#04130d; border:1px solid #00ff88; box-shadow:0 0 12px rgba(0,255,136,0.28);"
+            : "background:rgba(148,163,184,0.1); color:#cbd5e1; border:1px solid #334155;";
+
         row.innerHTML =
             `<div style="flex:1; padding-right:10px;">` +
-            `<strong style="color:#e2e8f0; font-size:13px;">${item.meal}</strong>` +
-            `<div style="font-size:12px; color:#94a3b8; margin-top:2px;">${item.items}</div>` +
+            `<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">` +
+            `<strong style="color:${isDone ? "#6ee7b7" : "#e2e8f0"}; font-size:13px;">${item.meal}</strong>` +
+            `<span class="badge" style="white-space:nowrap; font-size:10.5px;">${item.kcal} ккал</span>` +
             `</div>` +
-            `<span class="badge" style="white-space:nowrap;">${item.kcal} ккал</span>`;
+            `<div style="font-size:12px; color:${isDone ? "#a7f3d0" : "#94a3b8"}; margin-top:3px; opacity:${isDone ? "0.85" : "1"};">${item.items}</div>` +
+            `</div>` +
+            `<button type="button" onclick="if(navigator.vibrate)navigator.vibrate(15); toggleMealDone(${idx});" ` +
+            `onmousedown="this.style.transform='scale(0.94)'" onmouseup="this.style.transform='scale(1)'" ` +
+            `style="padding:7px 11px; border-radius:999px; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap; transition:all 0.18s ease; ${btnStyle}">` +
+            `${isDone ? "✓ Съедено" : "○ Отметить"}` +
+            `</button>`;
         list.appendChild(row);
     });
 }
+
 
 
 
@@ -3544,15 +3561,18 @@ function renderKcalAutoModal() {
         { name: "На ночь", at: 22.0, share: 0.07 }
     ];
 
+    const hasManualChecks = checkedMealsSet.size > 0;
     let doneShare = 0;
     let nextMeal = null;
-    const timelineHtml = schedule.map(s => {
-        const passed = hour >= s.at;
+
+    const timelineHtml = schedule.map((s, idx) => {
+        const passed = hasManualChecks ? checkedMealsSet.has(idx) : (hour >= s.at);
         if (passed) doneShare += s.share;
         else if (!nextMeal) nextMeal = s;
         const mKcal = Math.round(m.kcal * s.share);
+        const timeSub = hasManualChecks ? "" : ` (после ${String(Math.floor(s.at)).padStart(2, "0")}:${s.at % 1 ? "30" : "00"})`;
         return `<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #1e293b; color:${passed ? "#34d399" : "#94a3b8"};">` +
-            `<span>${passed ? "✓" : "○"} <strong>${s.name}</strong> (после ${String(Math.floor(s.at)).padStart(2, "0")}:${s.at % 1 ? "30" : "00"})</span>` +
+            `<span>${passed ? "✓" : "○"} <strong>${s.name}</strong>${timeSub}</span>` +
             `<span>${mKcal} ккал</span></div>`;
     }).join("");
 
@@ -3563,8 +3583,10 @@ function renderKcalAutoModal() {
     const remCarbs = Math.max(0, Math.round(m.carbs * (1 - doneShare)));
     const pct = Math.min(100, Math.round(doneShare * 100));
 
-    document.getElementById("kcalAutoTimeBadge").textContent = `АВТО-РАСЧЁТ НА ${timeStr} • ${pct}% ДНЯ`;
-    document.getElementById("kcalAutoConsumedVal").textContent = `~${estKcal} / ${m.kcal} ккал`;
+    document.getElementById("kcalAutoTimeBadge").textContent = hasManualChecks
+        ? `ПО ВАШИМ ОТМЕТКАМ В МЕНЮ • ${pct}% ДНЯ`
+        : `АВТО-РАСЧЁТ НА ${timeStr} • ${pct}% ДНЯ`;
+    document.getElementById("kcalAutoConsumedVal").textContent = `${hasManualChecks ? "" : "~"}${estKcal} / ${m.kcal} ккал`;
     document.getElementById("kcalAutoProgressBar").style.width = `${pct}%`;
     document.getElementById("kcalAutoMealsTimeline").innerHTML = timelineHtml;
 
@@ -3581,6 +3603,7 @@ function renderKcalAutoModal() {
         tipEl.innerHTML = `⚡ <strong>До конца дня осталось добрать ~${remKcal} ккал</strong> (Б: ${remProt} г / У: ${remCarbs} г). Ближайший приём: <strong>${nextMeal ? nextMeal.name : "Ужин"}</strong>.${milkHint}`;
     }
 }
+
 // === УНИВЕРСАЛЬНЫЙ ОРГАНАЙЗЕР ГРАФИКОВ (ЧАСТЬ 1/2) ===
 let _shiftCalYear = new Date().getFullYear();
 let _shiftCalMonth = new Date().getMonth();
