@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0f19">
     <link rel="manifest" href="manifest.json">
     <title>Workout Vault</title>
-    <link rel="stylesheet" href="style.css?v=94">
+    <link rel="stylesheet" href="style.css?v=95">
     <style>
         html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
         input, select, textarea, .wv-capsule input { font-size: 16px !important; }
@@ -176,8 +176,12 @@
                         <div id="mainGoalSub" class="stat-sub" style="color:#e2e8f0; font-weight:600;">Цель: 70.0 кг</div>
                     </div>
 
-                    <div class="stat-box" style="border-color:#38bdf8;">
-                        <div class="stat-label">Средний расход</div>
+                    <div class="stat-box" onclick="openKcalAutoModal()" style="border-color:#38bdf8; cursor:pointer; position:relative;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                            <div class="stat-label" style="margin:0;">Средний расход</div>
+                            <span style="font-size:11px; color:#38bdf8; background:rgba(56,189,248,0.16); padding:1px 6px; border-radius:6px;">⚡</span>
+                        </div>
+
                         <div id="heroDailyBurnVal" class="stat-val" style="color:#38bdf8; font-size:18px;">— ккал</div>
                         <div id="heroKcalTargetSub" class="stat-sub">Цель: — ккал/день</div>
                         <div id="heroWeeklyRateSub" class="stat-sub" style="color:#34d399; font-weight:700;">Темп: +0.22 кг/нед</div>
@@ -878,8 +882,38 @@
         </button>
     </div>
 </div>
+<!-- МОДАЛЬНОЕ ОКНО 5: АВТО-БАЛАНС ДНЯ И КБЖУ ПО ВРЕМЕНИ -->
+<div id="kcalAutoModal" class="hidden" onclick="if(event.target===this) closeKcalAutoModal()"
+     style="position:fixed; inset:0; z-index:9999; background:rgba(5,8,17,0.84); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; padding:14px;">
+    <div style="width:100%; max-width:430px; background:linear-gradient(180deg, #13182e 0%, #0b0f19 100%); border:1px solid rgba(56,189,248,0.5); border-radius:18px; padding:16px; box-shadow:0 16px 48px rgba(0,0,0,0.75);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <div>
+                <div id="kcalAutoTimeBadge" style="font-size:10px; font-weight:800; letter-spacing:1.2px; color:#38bdf8; text-transform:uppercase;">АВТО-РАСЧЁТ ПО ВРЕМЕНИ</div>
+                <h2 style="font-size:18px; color:#f8fafc; margin:2px 0 0;">Энергия и остаток дня</h2>
+            </div>
+            <button type="button" onclick="closeKcalAutoModal()" style="background:rgba(148,163,184,0.14); border:1px solid #334155; color:#e2e8f0; width:32px; height:32px; border-radius:10px; font-size:16px; cursor:pointer;">✕</button>
+        </div>
 
-<script src="app.js?v=94"></script>
+        <div style="background:#090d16; border:1px solid #1e293b; border-radius:12px; padding:12px; margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px;">
+                <span style="font-size:12px; color:#94a3b8;">Освоено к текущему часу:</span>
+                <strong id="kcalAutoConsumedVal" style="font-size:18px; color:#00ff88;">0 / 2541 ккал</strong>
+            </div>
+            <div style="width:100%; height:9px; background:#0f172a; border-radius:999px; overflow:hidden; border:1px solid #1e293b; margin-bottom:10px;">
+                <div id="kcalAutoProgressBar" style="height:100%; width:0%; background:linear-gradient(90deg, #38bdf8, #00ff88); border-radius:999px; transition:width 0.35s ease;"></div>
+            </div>
+            <div id="kcalAutoMacrosGrid" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; text-align:center; font-size:11.5px;"></div>
+        </div>
+
+        <div id="kcalAutoMealsTimeline" style="background:#0f172a; border:1px solid #1e293b; border-radius:12px; padding:10px 12px; margin-bottom:10px; font-size:12px;"></div>
+
+        <div id="kcalAutoSmartTip" style="background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.35); border-radius:10px; padding:9px 11px; font-size:12px; color:#bae6fd; line-height:1.4;"></div>
+    </div>
+</div>
+
+<script src="app.js?v=95"></script>
+
+
 <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));

@@ -3503,4 +3503,73 @@ if (document.readyState === "loading") {
     initV49Modules();
 }
 
+// === АВТО-ТРЕКЕР КАЛОРИЙ И КБЖУ ПО ТЕКУЩЕМУ ВРЕМЕНИ ДНЯ (v95) ===
+function openKcalAutoModal() {
+    const m = document.getElementById("kcalAutoModal");
+    if (!m) return;
+    renderKcalAutoModal();
+    m.classList.remove("hidden");
+    m.style.display = "flex";
+}
+
+function closeKcalAutoModal() {
+    const m = document.getElementById("kcalAutoModal");
+    if (!m) return;
+    m.classList.add("hidden");
+    m.style.display = "none";
+}
+
+function renderKcalAutoModal() {
+    const dir = _wvGoalState?.direction || "bulk";
+    const step = parseInt(_wvGoalState?.intensity) || 1;
+    const m = _computeGoalMetrics(dir, step);
+    const now = new Date();
+    const hour = now.getHours() + now.getMinutes() / 60;
+    const timeStr = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+
+    const schedule = [
+        { name: "Завтрак", at: 9.0, share: 0.25 },
+        { name: "Обед", at: 13.5, share: 0.33 },
+        { name: "Полдник", at: 16.5, share: 0.15 },
+        { name: "Ужин", at: 19.5, share: 0.20 },
+        { name: "На ночь", at: 22.0, share: 0.07 }
+    ];
+
+    let doneShare = 0;
+    let nextMeal = null;
+    const timelineHtml = schedule.map(s => {
+        const passed = hour >= s.at;
+        if (passed) doneShare += s.share;
+        else if (!nextMeal) nextMeal = s;
+        const mKcal = Math.round(m.kcal * s.share);
+        return `<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #1e293b; color:${passed ? "#34d399" : "#94a3b8"};">` +
+            `<span>${passed ? "✓" : "○"} <strong>${s.name}</strong> (после ${String(Math.floor(s.at)).padStart(2, "0")}:${s.at % 1 ? "30" : "00"})</span>` +
+            `<span>${mKcal} ккал</span></div>`;
+    }).join("");
+
+    const estKcal = Math.round(m.kcal * doneShare);
+    const remKcal = Math.max(0, m.kcal - estKcal);
+    const remProt = Math.max(0, Math.round(m.prot * (1 - doneShare)));
+    const remFat = Math.max(0, Math.round(m.fat * (1 - doneShare)));
+    const remCarbs = Math.max(0, Math.round(m.carbs * (1 - doneShare)));
+    const pct = Math.min(100, Math.round(doneShare * 100));
+
+    document.getElementById("kcalAutoTimeBadge").textContent = `АВТО-РАСЧЁТ НА ${timeStr} • ${pct}% ДНЯ`;
+    document.getElementById("kcalAutoConsumedVal").textContent = `~${estKcal} / ${m.kcal} ккал`;
+    document.getElementById("kcalAutoProgressBar").style.width = `${pct}%`;
+    document.getElementById("kcalAutoMealsTimeline").innerHTML = timelineHtml;
+
+    document.getElementById("kcalAutoMacrosGrid").innerHTML =
+        `<div style="background:#0f172a; padding:6px; border-radius:8px; border:1px solid #1e293b;"><div style="color:#94a3b8; font-size:10px;">Осталось Б</div><strong style="color:#34d399;">${remProt} г</strong></div>` +
+        `<div style="background:#0f172a; padding:6px; border-radius:8px; border:1px solid #1e293b;"><div style="color:#94a3b8; font-size:10px;">Осталось Ж</div><strong style="color:#fbbf24;">${remFat} г</strong></div>` +
+        `<div style="background:#0f172a; padding:6px; border-radius:8px; border:1px solid #1e293b;"><div style="color:#94a3b8; font-size:10px;">Осталось У</div><strong style="color:#38bdf8;">${remCarbs} г</strong></div>`;
+
+    const tipEl = document.getElementById("kcalAutoSmartTip");
+    if (remKcal === 0) {
+        tipEl.innerHTML = `🏁 <strong>План дня закрыт (${m.kcal} ккал)!</strong> Организм получил полную норму на восстановление и рост.`;
+    } else {
+        const milkHint = remCarbs >= 60 ? " Для лёгкости ЖКТ часть углеводов удобно закрыть протеином на 350 мл молока (~210 ккал)." : "";
+        tipEl.innerHTML = `⚡ <strong>До конца дня осталось добрать ~${remKcal} ккал</strong> (Б: ${remProt} г / У: ${remCarbs} г). Ближайший приём: <strong>${nextMeal ? nextMeal.name : "Ужин"}</strong>.${milkHint}`;
+    }
+}
 
