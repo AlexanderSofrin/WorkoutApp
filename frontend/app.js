@@ -3582,13 +3582,15 @@ function renderKcalAutoModal() {
     const now = new Date();
     const timeStr = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 
+    const shares = dir === "cut" ? [0.24, 0.32, 0.15, 0.21, 0.08] : [0.25, 0.33, 0.15, 0.20, 0.07];
     const schedule = [
-        { name: "Завтрак", at: 9.0, share: 0.25 },
-        { name: "Обед", at: 13.5, share: 0.33 },
-        { name: "Полдник", at: 16.5, share: 0.15 },
-        { name: "Ужин", at: 19.5, share: 0.20 },
-        { name: "На ночь", at: 22.0, share: 0.07 }
+        { name: "Завтрак", at: 9.0, share: shares[0] },
+        { name: "Обед", at: 13.5, share: shares[1] },
+        { name: "Полдник", at: 16.5, share: shares[2] },
+        { name: "Ужин", at: 19.5, share: shares[3] },
+        { name: "На ночь", at: 22.0, share: shares[4] }
     ];
+
 
     const effStates = _getEffectiveMealStates();
     const hasManualOverrides = Object.keys(_getMealOverridesToday()).length > 0;
