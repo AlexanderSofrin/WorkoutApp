@@ -525,7 +525,19 @@ async function askAiCoach(customText = null) {
                 planEl.scrollIntoView({ behavior: "smooth", block: "center" });
             }
 
-                } else if (d.mode === "weight_updated" || d.updated_weight_kg) {
+
+                } else if (d.mode === "workout_logged") {
+            const count = Array.isArray(d.suggested_plan) ? d.suggested_plan.length : 0;
+            const dateNote = d.target_date ? ` за ${d.target_date}` : "";
+            appendAiChat(
+                "Система",
+                `✓ Тренировка${dateNote}${count > 0 ? ` (${count} поз.)` : ""} сохранена в PostgreSQL и календарь!`,
+                "#34d399"
+            );
+            if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
+            await Promise.all([loadSupport(), loadNutrition(), loadAnalytics()]);
+
+              }   else if (d.mode === "weight_updated" || d.updated_weight_kg) {
             const newW = parseFloat(d.updated_weight_kg);
             if (!Number.isNaN(newW) && newW >= 30 && newW <= 300) {
                 _wvProfile.weight = newW;
