@@ -788,45 +788,59 @@ def _is_negated_or_discussion(low_msg: str) -> bool:
     return any(p in low_msg for p in _NEGATION_MARKERS) or any(p in low_msg for p in _DISCUSSION_MARKERS)
 
 
+_SAVE_VERBS_RE = re.compile(
+    r"\b(?:запиш\w*|запис\w*|занес\w*|забе\w*|заби\w*|сохран\w*|добав\w*|фиксир\w*|зафиксир\w*|закин\w*|внес\w*|перенес\w*)\b"
+)
+_NOTEBOOK_TARGETS_RE = re.compile(
+    r"\b(?:блокнот\w*|журнал\w*|дневник\w*|истори\w*|календар\w*|баз\w*|бд|тренировк\w*|подход\w*|итог\w*|вс[её]|е[её]|черновик\w*)\b"
+)
+_PLAN_TARGETS_RE = re.compile(
+    r"\b(?:план\w*|запланир\w*|расписан\w*)\b"
+)
+
+
 def _has_explicit_record_intent(low_msg: str, user_id: int, check_prev: bool = True) -> tuple[bool, bool]:
     if _is_negated_or_discussion(low_msg):
         return False, False
 
-    want_plan = any(p in low_msg for p in ("в план", "в тренировочный план", "запланируй", "поставь в план", "добавь в план"))
-    want_notebook = any(
-        p in low_msg for p in (
-            "в блокнот", "в журнал", "в дневник", "в историю", "в календарь", "в базу", "в бд",
-            "занеси в", "запиши в", "сохрани в", "зафиксируй в",
-            "запиши тренировку", "занеси тренировку", "запиши мою тренировку", "запиши её", "занеси её",
-            "сохрани тренировку", "зафиксируй тренировку", "запиши всю", "занеси всю"
-        )
+    has_verb = bool(_SAVE_VERBS_RE.search(low_msg))
+    has_plan_target = bool(_PLAN_TARGETS_RE.search(low_msg))
+    has_nb_target = bool(_NOTEBOOK_TARGETS_RE.search(low_msg))
+
+    want_plan = has_plan_target and (has_verb or "в план" in low_msg or "запланир" in low_msg)
+    want_notebook = not want_plan and (
+        (has_verb and has_nb_target)
+        or any(p in low_msg for p in ("в блокнот", "в журнал", "в дневник", "в календарь", "в базу", "в бд"))
     )
 
     if check_prev and not want_plan and not want_notebook:
         prev_msgs = [m["content"].lower() for m in _CHAT_WINDOWS.get(user_id, []) if m.get("role") == "user"]
         if prev_msgs and not _is_negated_or_discussion(prev_msgs[-1]):
             last_user = prev_msgs[-1]
-            if any(p in last_user for p in ("в план", "запланируй")):
+            if _PLAN_TARGETS_RE.search(last_user):
                 want_plan = True
-            elif any(p in last_user for p in ("в блокнот", "в журнал", "в дневник", "в базу", "запиши", "занес", "сохрани")):
+            elif _SAVE_VERBS_RE.search(last_user) or _NOTEBOOK_TARGETS_RE.search(last_user):
                 want_notebook = True
     return want_plan, want_notebook
 
 def _extract_items_from_text(text: str) -> list[dict]:
-    """Страховка: вытаскивает нумерованный список упражнений из последнего ответа тренера, если буфер пуст."""
+    """Страховка: вытаскивает список упражнений и подходов из ответа тренера (с нумерацией или без)."""
     items: list[dict] = []
     if not text:
         return items
+    skip_prefixes = ("сегодня ты сделал", "итого", "общий тоннаж", "записал", "поставил", "принял")
     for line in text.splitlines():
-        m_num = re.match(r"^\s*\d+[\.\)]\s+(.+)$", line.strip())
-        if not m_num:
+        clean_line = re.sub(r"\*+", "", line).strip()
+        if not clean_line or ":" not in clean_line:
             continue
-        raw_line = re.sub(r"\*+", "", m_num.group(1)).strip()
-        parts = raw_line.split(":", 1)
+        clean_line = re.sub(r"^\d+[\.\)]\s+", "", clean_line).strip()
+        parts = clean_line.split(":", 1)
         ex_name = parts[0].strip(" .,-—–")
-        if len(ex_name) < 3:
+        if len(ex_name) < 3 or any(ex_name.lower().startswith(sp) for sp in skip_prefixes):
             continue
-        tail = parts[1] if len(parts) > 1 else raw_line
+        tail = parts[1].strip()
+        if not re.search(r"\d+\s*[xх×\*]\s*\d+", tail.lower()):
+            continue
         segments = re.split(r"\)\s*,\s*|;\s*", tail)
         for seg in segments:
             seg_clean = seg.strip()
@@ -835,15 +849,14 @@ def _extract_items_from_text(text: str) -> list[dict]:
             w_m = re.search(r"(\d+(?:[.,]\d+)?)\s*кг", seg_clean.lower())
             weight = float(w_m.group(1).replace(",", ".")) if w_m else 0.0
             sr_matches = re.findall(r"(\d+)\s*[xх×\*]\s*(\d+)", seg_clean.lower())
-            if sr_matches:
-                for s_str, r_str in sr_matches:
-                    items.append({
-                        "name": ex_name,
-                        "exercise_name": ex_name,
-                        "sets": int(s_str),
-                        "reps": int(r_str),
-                        "weight": weight
-                    })
+            for s_str, r_str in sr_matches:
+                items.append({
+                    "name": ex_name,
+                    "exercise_name": ex_name,
+                    "sets": int(s_str),
+                    "reps": int(r_str),
+                    "weight": weight
+                })
     return items
 
 
