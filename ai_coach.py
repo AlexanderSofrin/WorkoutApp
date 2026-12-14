@@ -114,7 +114,7 @@ def _extract_target_date(text: str) -> str | None:
         day = int(m_word.group(1))
         raw_m = m_word.group(2)
         month = next((v for k, v in months.items() if raw_m.startswith(k)), now.month)
-        year = now.year
+        year = now.year + (1 if month < now.month - 6 else 0)
         try:
             return datetime(year, month, day).strftime("%Y-%m-%d")
         except ValueError:
@@ -848,11 +848,15 @@ def _extract_items_from_text(text: str) -> list[dict]:
         return items
     skip_prefixes = ("сегодня ты сделал", "итого", "общий тоннаж", "записал", "поставил", "принял")
     for line in text.splitlines():
+
         clean_line = re.sub(r"\*+", "", line).strip()
-        if not clean_line or ":" not in clean_line:
+        if not clean_line:
             continue
         clean_line = re.sub(r"^(?:\d+[\.\)]|[•\-–—])\s*", "", clean_line).strip()
-        parts = clean_line.split(":", 1)
+        parts = re.split(r"\s*(?::|—|–|\s-\s)\s*", clean_line, maxsplit=1)
+        if len(parts) < 2:
+            continue
+
         ex_name = parts[0].strip(" .,-—–")
         if len(ex_name) < 3 or any(ex_name.lower().startswith(sp) for sp in skip_prefixes):
             continue
@@ -1213,8 +1217,11 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 _SESSION_DRAFT[user.id] = norm_items
                 _PENDING_PLANS[user.id] = {"items": list(norm_items), "target_date": saved_date}
 
-            if not reply_text and action in ("save_plan", "save_notebook"):
-                final_reply = f"{first_name}, напомни, пожалуйста, какие упражнения и веса ставим — черновик пока пуст."
+            if action in ("save_plan", "save_notebook") and not norm_items:
+                final_reply = (
+                    f"{first_name}, напомни, пожалуйста, точный список упражнений и весов "
+                    f"(или попроси сначала составить тренировку) — черновик пока пуст."
+                )
             else:
                 final_reply = reply_text or f"На связи, {first_name}! Уточни, пожалуйста, что именно записываем или планируем?"
 
