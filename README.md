@@ -68,7 +68,7 @@ flowchart TD
    ```env
    DATABASE_URL=postgresql://user:password@localhost:5432/workoutvault
    JWT_SECRET_KEY=your_super_secret_key
-   INVITE_CODE=EMPIRE2026
+   INVITE_CODE=your_secret_invite_code
    GIGACHAT_AUTH_KEY=your_gigachat_base64_key
    ```
 

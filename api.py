@@ -14,12 +14,9 @@ from models import init_db
 from coach_parser import parse_weight_update, parse_workout_command
 from ai_coach import generate_coach_reply
 from fastapi.responses import RedirectResponse
-
 from datetime import datetime, timedelta
-from db_models import User, Workout, Exercise, DailyNutritionLog
-
-
 import threading
+
 
 def _bg_sync_catalog():
     try:
