@@ -842,7 +842,7 @@ def _has_explicit_record_intent(low_msg: str, user_id: int, check_prev: bool = T
     return want_plan, want_notebook
 
 def _extract_items_from_text(text: str) -> list[dict]:
-    """Страховка: вытаскивает список упражнений и подходов из ответа тренера (с нумерацией или без)."""
+    """Страховка: вытаскивает список упражнений из ответа тренера (с подходами 3x12 или просто с весом)."""
     items: list[dict] = []
     if not text:
         return items
@@ -851,13 +851,26 @@ def _extract_items_from_text(text: str) -> list[dict]:
         clean_line = re.sub(r"\*+", "", line).strip()
         if not clean_line or ":" not in clean_line:
             continue
-        clean_line = re.sub(r"^\d+[\.\)]\s+", "", clean_line).strip()
+        clean_line = re.sub(r"^(?:\d+[\.\)]|[•\-–—])\s*", "", clean_line).strip()
         parts = clean_line.split(":", 1)
         ex_name = parts[0].strip(" .,-—–")
         if len(ex_name) < 3 or any(ex_name.lower().startswith(sp) for sp in skip_prefixes):
             continue
         tail = parts[1].strip()
-        if not re.search(r"\d+\s*[xх×\*]\s*\d+", tail.lower()):
+        has_sr = bool(re.search(r"\d+\s*[xх×\*]\s*\d+", tail.lower()))
+        has_kg = bool(re.search(r"\d+(?:[.,]\d+)?\s*кг", tail.lower()))
+        if not has_sr and not has_kg:
+            continue
+        if not has_sr and has_kg:
+            w_m = re.search(r"(\d+(?:[.,]\d+)?)\s*кг", tail.lower())
+            weight = float(w_m.group(1).replace(",", ".")) if w_m else 0.0
+            items.append({
+                "name": ex_name,
+                "exercise_name": ex_name,
+                "sets": 3,
+                "reps": 12,
+                "weight": weight
+            })
             continue
         segments = re.split(r"\)\s*,\s*|;\s*", tail)
         for seg in segments:
@@ -876,6 +889,7 @@ def _extract_items_from_text(text: str) -> list[dict]:
                     "weight": weight
                 })
     return items
+
 
 
 def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn=None,
@@ -1199,7 +1213,11 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 _SESSION_DRAFT[user.id] = norm_items
                 _PENDING_PLANS[user.id] = {"items": list(norm_items), "target_date": saved_date}
 
-            final_reply = reply_text or "Принял, продолжаем!"
+            if not reply_text and action in ("save_plan", "save_notebook"):
+                final_reply = f"{first_name}, напомни, пожалуйста, какие упражнения и веса ставим — черновик пока пуст."
+            else:
+                final_reply = reply_text or f"На связи, {first_name}! Уточни, пожалуйста, что именно записываем или планируем?"
+
             append_session_memory(user.id, "user", clean_msg)
             append_session_memory(user.id, "assistant", final_reply)
             return {
