@@ -124,8 +124,8 @@ async def root():
 
 @app.post("/auth/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register_user(user_data: UserRegister, db: Session = Depends(get_db)):
-    required_invite = os.getenv("INVITE_CODE", "EMPIRE2026")
-    if user_data.invite_code.strip() != required_invite:
+    required_invite = os.getenv("INVITE_CODE")
+    if not required_invite or user_data.invite_code.strip() != required_invite:
         raise HTTPException(status_code=403, detail="Регистрация закрыта: неверный код приглашения")
 
     existing = db.query(User).filter(User.username == user_data.username.strip()).first()
@@ -1055,7 +1055,8 @@ def coach_chat(
     text = req.message.strip()
     lower = text.lower()
 
-    if any(cmd in lower for cmd in ("удали последн", "отмени последн", "ошибка", "убери последн")):
+    if any(cmd in lower for cmd in ("удали последн", "отмени последн", "убери последн")):
+
         last_w = (
             db.query(Workout)
             .filter(Workout.user_id == current_user.id)
