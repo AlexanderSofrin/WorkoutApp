@@ -64,21 +64,7 @@ def _now_msk() -> datetime:
 
 
 def append_session_memory(user_id: int, role: str, content: str) -> None:
-    """Уровень 1: Скользящее окно последних реплик для живого непрерывного диалога."""
-    history = _CHAT_WINDOWS.setdefault(user_id, [])
-    history.append({"role": role, "content": content})
-    if len(history) > MAX_WINDOW_MESSAGES:
-        _CHAT_WINDOWS[user_id] = history[-MAX_WINDOW_MESSAGES:]
-
-
-
-def _now_msk() -> datetime:
-    """Точное московское время (UTC+3), не зависящее от системного часового пояса контейнера."""
-    return datetime.utcnow() + timedelta(hours=3)
-
-
-def append_session_memory(user_id: int, role: str, content: str) -> None:
-    """Уровень 1: Скользящее окно последних 8 реплик для живого непрерывного диалога."""
+    """Уровень 1: Скользящее окно последних 24 реплик для живого непрерывного диалога."""
     history = _CHAT_WINDOWS.setdefault(user_id, [])
     history.append({"role": role, "content": content})
     if len(history) > MAX_WINDOW_MESSAGES:
@@ -86,6 +72,7 @@ def append_session_memory(user_id: int, role: str, content: str) -> None:
 
 
 def compress_session_memory(user_id: int, summary_note: str) -> None:
+
     """Уровень 3: Сжатие истории диалога после утверждения плана или записи тренировки в БД."""
     _COMPRESSED_CONTEXT[user_id] = summary_note
     _CHAT_WINDOWS[user_id] = []
@@ -401,7 +388,7 @@ def _get_gigachat_token() -> str | None:
 
 
 def _call_gigachat_llm(messages: list[dict]) -> Optional[str]:
-    """Быстрый вызов GigaChat API с оптимальным балансом глубины и скорости (max_tokens=450)."""
+    """Быстрый вызов GigaChat API с оптимальным балансом глубины и скорости (max_tokens=1500)."""
     token = _get_gigachat_token()
     if not token:
         return None
@@ -748,6 +735,7 @@ def _handle_schedule_dialog(user_id: int, message: str, scheduled_plans: Optiona
             append_session_memory(user_id, "user", message)
             append_session_memory(user_id, "assistant", reply)
             return {
+
                 "reply": reply,
                 "mode": "plan_moved",
                 "from_date": src_date,
