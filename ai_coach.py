@@ -842,17 +842,45 @@ def _has_explicit_record_intent(low_msg: str, user_id: int, check_prev: bool = T
     return want_plan, want_notebook
 
 def _extract_items_from_text(text: str) -> list[dict]:
-    """Страховка: вытаскивает список упражнений из ответа тренера (с подходами 3x12 или просто с весом)."""
+    """Страховка: вытаскивает список упражнений из ответа тренера (в одной или двух строках)."""
     items: list[dict] = []
     if not text:
         return items
-    skip_prefixes = ("сегодня ты сделал", "итого", "общий тоннаж", "записал", "поставил", "принял")
-    for line in text.splitlines():
+    skip_prefixes = ("сегодня ты сделал", "итого", "общий тоннаж", "записал", "поставил", "принял", "накопительная")
+    pending_header: tuple[str, float] | None = None
 
+    for line in text.splitlines():
         clean_line = re.sub(r"\*+", "", line).strip()
         if not clean_line:
             continue
+        is_bullet = bool(re.match(r"^[•\-–—]\s*", clean_line))
         clean_line = re.sub(r"^(?:\d+[\.\)]|[•\-–—])\s*", "", clean_line).strip()
+
+        if is_bullet and pending_header:
+            m_sr = re.search(r"(\d+)\s*(?:подход[а-я]*|x|х|\*)\s*(?:по\s*)?(\d+)", clean_line.lower())
+            if m_sr:
+                w_m = re.search(r"(\d+(?:[.,]\d+)?)\s*кг", clean_line.lower())
+                w_val = float(w_m.group(1).replace(",", ".")) if w_m else pending_header[1]
+                items.append({
+                    "name": pending_header[0],
+                    "exercise_name": pending_header[0],
+                    "sets": int(m_sr.group(1)),
+                    "reps": int(m_sr.group(2)),
+                    "weight": w_val
+                })
+                pending_header = None
+                continue
+
+        if clean_line.endswith(":"):
+            hdr_raw = clean_line[:-1].strip()
+            w_m = re.search(r"\((\d+(?:[.,]\d+)?)\s*кг\)", hdr_raw.lower())
+            hdr_w = float(w_m.group(1).replace(",", ".")) if w_m else 0.0
+            hdr_name = re.sub(r"\s*\([^)]*\)\s*", "", hdr_raw).strip()
+            if len(hdr_name) >= 3 and not any(hdr_name.lower().startswith(sp) for sp in skip_prefixes):
+                pending_header = (hdr_name, hdr_w)
+                continue
+
+        pending_header = None
         parts = re.split(r"\s*(?::|—|–|\s-\s)\s*", clean_line, maxsplit=1)
         if len(parts) < 2:
             continue
@@ -861,7 +889,7 @@ def _extract_items_from_text(text: str) -> list[dict]:
         if len(ex_name) < 3 or any(ex_name.lower().startswith(sp) for sp in skip_prefixes):
             continue
         tail = parts[1].strip()
-        has_sr = bool(re.search(r"\d+\s*[xх×\*]\s*\d+", tail.lower()))
+        has_sr = bool(re.search(r"\d+\s*(?:подход[а-я]*|x|х|\*)\s*\d+", tail.lower()))
         has_kg = bool(re.search(r"\d+(?:[.,]\d+)?\s*кг", tail.lower()))
         if not has_sr and not has_kg:
             continue
@@ -883,7 +911,7 @@ def _extract_items_from_text(text: str) -> list[dict]:
                 continue
             w_m = re.search(r"(\d+(?:[.,]\d+)?)\s*кг", seg_clean.lower())
             weight = float(w_m.group(1).replace(",", ".")) if w_m else 0.0
-            sr_matches = re.findall(r"(\d+)\s*[xх×\*]\s*(\d+)", seg_clean.lower())
+            sr_matches = re.findall(r"(\d+)\s*(?:подход[а-я]*|x|х|\*)\s*(?:по\s*)?(\d+)", seg_clean.lower())
             for s_str, r_str in sr_matches:
                 items.append({
                     "name": ex_name,
@@ -893,6 +921,7 @@ def _extract_items_from_text(text: str) -> list[dict]:
                     "weight": weight
                 })
     return items
+
 
 
 
@@ -1242,7 +1271,6 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 if action == "save_notebook" and norm_items:
                     log_date_str = saved_date or _now_msk().strftime("%Y-%m-%d")
                     created_dt = datetime.strptime(log_date_str, "%Y-%m-%d") + timedelta(hours=12)
-                    saved_count = 0
                     for it in norm_items:
                         ex_name = _match_catalog_exercise(it["exercise_name"], db)
                         dup = (
@@ -1266,7 +1294,6 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                                 weight=it["weight"],
                                 created_at=created_dt
                             ))
-                            saved_count += 1
                     db.commit()
                     lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
                     ton_note = f", общий тоннаж **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
@@ -1309,6 +1336,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "mode": "chat", "workout_entry": None,
             "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
         }
+
 
 
 
