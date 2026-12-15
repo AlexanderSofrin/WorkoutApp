@@ -1193,7 +1193,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 append_session_memory(user.id, "user", clean_msg)
                 append_session_memory(user.id, "assistant", final_reply)
                 return {
-                    "reply": final_reply, "mode": "plan_suggested", "suggested_plan": norm_items,
+                    "reply": final_reply, "mode": "plan_approved", "suggested_plan": norm_items,
                     "target_date": plan_date, "workout_entry": None, "updated_weight_kg": None
                 }
 
