@@ -1002,7 +1002,9 @@ function addToPlan(name) {
 function updatePlanField(idx, field, val) {
     workoutPlan[idx][field] = field === "weight" ? (parseFloat(val) || 0) : (parseInt(val) || 0);
     savePlanStorage();
+    renderPlan();
 }
+
 
 function togglePlanDone(idx) {
     workoutPlan[idx].done = !workoutPlan[idx].done;
@@ -1128,6 +1130,13 @@ function renderPlan() {
 
         box.appendChild(row);
     });
+        const kcalEl = document.getElementById("planTotalKcalVal");
+    if (kcalEl) {
+        const mapped = workoutPlan.map(it => ({ exercise_name: it.name, sets: it.sets || 3, reps: it.reps || 15, weight: it.weight || 0 }));
+        const est = typeof estimateWorkoutKcal === "function" ? estimateWorkoutKcal(mapped) : 0;
+        kcalEl.textContent = `~${est} ккал`;
+    }
+
 }
 
 async function saveWholePlan() {
