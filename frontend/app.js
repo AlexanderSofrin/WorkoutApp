@@ -2561,10 +2561,12 @@ function _recordWeightBar(newW) {
     const todayIso = new Date().toLocaleDateString("sv-SE");
     const logs = _getWeightLogSeries();
     const last = logs[logs.length - 1];
+    const nowTs = Date.now();
     if (last && last.date === todayIso) {
         last.high = Number(Math.max(last.high, newW).toFixed(2));
         last.low = Number(Math.min(last.low, newW).toFixed(2));
         last.close = Number(newW.toFixed(2));
+        last.updatedAt = nowTs;
     } else {
         const prevClose = last ? last.close : newW;
         logs.push({
@@ -2572,12 +2574,14 @@ function _recordWeightBar(newW) {
             open: Number(prevClose.toFixed(2)),
             high: Number(Math.max(prevClose, newW).toFixed(2)),
             low: Number(Math.min(prevClose, newW).toFixed(2)),
-            close: Number(newW.toFixed(2))
+            close: Number(newW.toFixed(2)),
+            updatedAt: nowTs
         });
     }
     localStorage.setItem("wv_weight_logs_v1", JSON.stringify(logs));
     return logs;
 }
+
 
 function _seededNoise(seed) {
     const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
@@ -2746,6 +2750,16 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
       });
       prevClose = close;
     }
+  }
+  const latestLog = sortedWeights[sortedWeights.length - 1];
+  if (candles.length > 0 && latestLog && latestLog.updatedAt) {
+    const hoursPassed = Math.max(0, (Date.now() - Number(latestLog.updatedAt)) / 3600000);
+    const postMealGain = hoursPassed < 1.0 ? 0 : Math.min(0.75, +((hoursPassed - 1.0) * 0.15).toFixed(2));
+    const exactNow = +(curW + postMealGain).toFixed(2);
+    const lc = candles[candles.length - 1];
+    lc.close = exactNow;
+    lc.high = +(Math.max(lc.open, exactNow) + (hoursPassed < 1.0 ? 0 : 0.05)).toFixed(2);
+    lc.low = +(Math.min(lc.open, exactNow) - (hoursPassed < 1.0 ? 0 : 0.03)).toFixed(2);
   }
 
     const stages = [];
