@@ -2751,16 +2751,23 @@ function _generateMarketCandles(sortedWeights, daysWindow = 14) {
       prevClose = close;
     }
   }
-  const latestLog = sortedWeights[sortedWeights.length - 1];
-  if (candles.length > 0 && latestLog && latestLog.updatedAt) {
-    const hoursPassed = Math.max(0, (Date.now() - Number(latestLog.updatedAt)) / 3600000);
-    const postMealGain = hoursPassed < 1.0 ? 0 : Math.min(0.75, +((hoursPassed - 1.0) * 0.15).toFixed(2));
+    const latestLog = sortedWeights[sortedWeights.length - 1];
+  if (candles.length > 0) {
+    const updatedTs = latestLog && latestLog.updatedAt ? Number(latestLog.updatedAt) : Date.now();
+    const hoursPassed = Math.max(0, (Date.now() - updatedTs) / 3600000);
+    const stepNum = Math.min(5, Math.max(1, parseInt(_wvGoalState?.intensity, 10) || 1));
+    const maxGainByRegime = dir === "cut"
+      ? Math.max(0.18, 0.40 - stepNum * 0.04)
+      : (dir === "hold" ? 0.45 : (0.48 + stepNum * 0.09));
+    const speedPerHour = maxGainByRegime / 5.0;
+    const postMealGain = hoursPassed < 1.0 ? 0 : Math.min(maxGainByRegime, +((hoursPassed - 1.0) * speedPerHour).toFixed(2));
     const exactNow = +(curW + postMealGain).toFixed(2);
     const lc = candles[candles.length - 1];
     lc.close = exactNow;
-    lc.high = +(Math.max(lc.open, exactNow) + (hoursPassed < 1.0 ? 0 : 0.05)).toFixed(2);
-    lc.low = +(Math.min(lc.open, exactNow) - (hoursPassed < 1.0 ? 0 : 0.03)).toFixed(2);
+    lc.high = +(Math.max(lc.open, exactNow) + (hoursPassed < 1.0 ? 0 : 0.04)).toFixed(2);
+    lc.low = +(Math.min(lc.open, exactNow) - (hoursPassed < 1.0 ? 0 : 0.02)).toFixed(2);
   }
+
 
     const stages = [];
   let stageStartIdx = 0;

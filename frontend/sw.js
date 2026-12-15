@@ -1,4 +1,4 @@
-const CACHE_NAME = 'workout-vault-v102';
+const CACHE_NAME = 'workout-vault-v103';
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
