@@ -1178,73 +1178,138 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                     for it in source_items if (it.get("exercise_name") or it.get("name"))
                 ]
 
-            norm_items = _compact_items(raw_norm, is_done=(action != "save_plan"))
+            if action == "save_plan" and raw_norm and screen_plan:
+                existing_names = {
+                    (it.get("name") or it.get("exercise_name") or "").strip().lower()
+                    for it in screen_plan
+                }
+                base_list = [
+                    {
+                        "name": (it.get("name") or it.get("exercise_name") or "").strip(),
+                        "exercise_name": (it.get("exercise_name") or it.get("name") or "").strip(),
+                        "sets": _safe_int(it.get("sets"), 3),
+                        "reps": _safe_int(it.get("reps"), 12),
+                        "weight": _safe_float(it.get("weight"))
+                    }
+                    for it in screen_plan if (it.get("name") or it.get("exercise_name"))
+                ]
+                for new_it in raw_norm:
+                    if new_it["exercise_name"].lower() not in existing_names:
+                        base_list.append(new_it)
+                        existing_names.add(new_it["exercise_name"].lower())
+                raw_norm = base_list
 
-            if action == "save_plan" and norm_items:
-                _PENDING_PLANS.pop(user.id, None)
-                _SESSION_DRAFT.pop(user.id, None)
-                lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
-                ton_note = f", тоннаж **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
-                plan_date = saved_date or _now_msk().strftime("%Y-%m-%d")
-                final_reply = (
-                        f"**Поставил тренировку в «План» на {plan_date} ({total_sets} подх.{ton_note}):**\n\n"
-                        + "\n".join(lines)
-                )
+                if action == "save_plan" and raw_norm and screen_plan:
+                    existing_names = {
+                        (it.get("name") or it.get("exercise_name") or "").strip().lower()
+                        for it in screen_plan
+                    }
+                    base_list = [
+                        {
+                            "name": (it.get("name") or it.get("exercise_name") or "").strip(),
+                            "exercise_name": (it.get("exercise_name") or it.get("name") or "").strip(),
+                            "sets": _safe_int(it.get("sets"), 3),
+                            "reps": _safe_int(it.get("reps"), 12),
+                            "weight": _safe_float(it.get("weight"))
+                        }
+                        for it in screen_plan if (it.get("name") or it.get("exercise_name"))
+                    ]
+                    for new_it in raw_norm:
+                        if new_it["exercise_name"].lower() not in existing_names:
+                            base_list.append(new_it)
+                            existing_names.add(new_it["exercise_name"].lower())
+                    raw_norm = base_list
+
+                norm_items = _compact_items(raw_norm, is_done=(action != "save_plan"))
+
+                if action == "save_plan" and norm_items:
+                    _PENDING_PLANS.pop(user.id, None)
+                    _SESSION_DRAFT.pop(user.id, None)
+                    lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
+                    ton_note = f", тоннаж **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
+                    plan_date = saved_date or _now_msk().strftime("%Y-%m-%d")
+                    final_reply = (
+                            f"**Обновил «План тренировки» на {plan_date} ({total_sets} подх.{ton_note}):**\n\n"
+                            + "\n".join(lines)
+                    )
+                    append_session_memory(user.id, "user", clean_msg)
+                    append_session_memory(user.id, "assistant", final_reply)
+                    return {
+                        "reply": final_reply, "mode": "plan_approved", "suggested_plan": norm_items,
+                        "target_date": plan_date, "workout_entry": None, "updated_weight_kg": None
+                    }
+
+                if action == "save_notebook" and norm_items:
+                    log_date_str = saved_date or _now_msk().strftime("%Y-%m-%d")
+                    created_dt = datetime.strptime(log_date_str, "%Y-%m-%d") + timedelta(hours=12)
+                    saved_count = 0
+                    for it in norm_items:
+                        ex_name = _match_catalog_exercise(it["exercise_name"], db)
+                        dup = (
+                            db.query(Workout)
+                            .filter(
+                                Workout.user_id == user.id,
+                                Workout.exercise_name == ex_name,
+                                Workout.sets == it["sets"],
+                                Workout.reps == it["reps"],
+                                Workout.weight == it["weight"],
+                                func.date(Workout.created_at) == created_dt.date()
+                            )
+                            .first()
+                        )
+                        if not dup:
+                            db.add(Workout(
+                                user_id=user.id,
+                                exercise_name=ex_name,
+                                sets=it["sets"],
+                                reps=it["reps"],
+                                weight=it["weight"],
+                                created_at=created_dt
+                            ))
+                            saved_count += 1
+                    db.commit()
+                    lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
+                    ton_note = f", общий тоннаж **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
+                    compress_session_memory(user.id,
+                                            f"Тренировка за {log_date_str} сохранена в БД ({total_sets} подх.).")
+                    _SESSION_DRAFT.pop(user.id, None)
+                    final_reply = (
+                            f"Отлично, {first_name}! Записал тренировку в «Блокнот» на **{log_date_str}** "
+                            f"({total_sets} подх.{ton_note}):\n\n" + "\n".join(lines)
+                    )
+                    return {
+                        "reply": final_reply, "mode": "workout_logged", "suggested_plan": norm_items,
+                        "target_date": log_date_str, "workout_entry": None, "updated_weight_kg": None
+                    }
+
+                if norm_items:
+                    if "добавить эту тренировку в план" in reply_text.lower() or "добавляем эту тренировку в план" in reply_text.lower():
+                        _PENDING_PLANS[user.id] = {"items": norm_items, "target_date": saved_date}
+                    else:
+                        _SESSION_DRAFT[user.id] = norm_items
+
+                final_chat = _clean_markdown(reply_text) or "Принял, продолжаем!"
                 append_session_memory(user.id, "user", clean_msg)
-                append_session_memory(user.id, "assistant", final_reply)
+                append_session_memory(user.id, "assistant", final_chat)
                 return {
-                    "reply": final_reply, "mode": "plan_approved", "suggested_plan": norm_items,
-                    "target_date": plan_date, "workout_entry": None, "updated_weight_kg": None
+                    "reply": final_chat, "mode": "chat", "workout_entry": None,
+                    "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
                 }
 
-            if action == "save_notebook" and norm_items:
-                _PENDING_PLANS.pop(user.id, None)
-                _SESSION_DRAFT.pop(user.id, None)
-                lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
-                ton_note = f", общий тоннаж — **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
-                compress_session_memory(user.id, f"Записана тренировка в блокнот: {total_sets} подх.{ton_note}")
-                _LAST_LOGGED_SESSION[user.id] = list(norm_items)
-                final_reply = (
-                        f"**Записал тренировку ({total_sets} подх.{ton_note}) в блокнот и календарь!**\n\n"
-                        + "\n".join(lines)
-                )
-                return {
-                    "reply": final_reply, "mode": "workout_logged", "suggested_plan": norm_items,
-                    "target_date": saved_date, "workout_entry": None, "updated_weight_kg": None
-                }
-
-            if norm_items:
-                _SESSION_DRAFT[user.id] = norm_items
-                _PENDING_PLANS[user.id] = {"items": list(norm_items), "target_date": saved_date}
-
-            if action in ("save_plan", "save_notebook") and not norm_items:
-                final_reply = (
-                    f"{first_name}, напомни, пожалуйста, точный список упражнений и весов "
-                    f"(или попроси сначала составить тренировку) — черновик пока пуст."
-                )
-            else:
-                final_reply = reply_text or f"На связи, {first_name}! Уточни, пожалуйста, что именно записываем или планируем?"
-
+            fallback_reply = _clean_markdown(llm_raw)
             append_session_memory(user.id, "user", clean_msg)
-            append_session_memory(user.id, "assistant", final_reply)
+            append_session_memory(user.id, "assistant", fallback_reply)
             return {
-                "reply": final_reply, "mode": "chat", "workout_entry": None,
+                "reply": fallback_reply, "mode": "chat", "workout_entry": None,
                 "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
             }
 
-        fallback_reply = _clean_markdown(llm_raw)
-        append_session_memory(user.id, "user", clean_msg)
-        append_session_memory(user.id, "assistant", fallback_reply)
         return {
-            "reply": fallback_reply, "mode": "chat", "workout_entry": None,
+            "reply": f"На связи, {first_name}! Что-то связь с сервером на секунду подвисла — повтори, пожалуйста, что там у нас.",
+            "mode": "chat", "workout_entry": None,
             "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
         }
 
-    return {
-        "reply": f"На связи, {first_name}! Что-то связь с сервером на секунду подвисла — повтори, пожалуйста, что там у нас.",
-        "mode": "chat", "workout_entry": None,
-        "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
-    }
 
 
 
