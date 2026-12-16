@@ -3627,13 +3627,17 @@ function closeKcalAutoModal() {
 }
 
 function renderKcalAutoModal() {
+
     const dir = _wvGoalState?.direction || "bulk";
     const step = parseInt(_wvGoalState?.intensity) || 1;
     const m = _computeGoalMetrics(dir, step);
     const now = new Date();
     const timeStr = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 
-    const shares = dir === "cut" ? [0.24, 0.32, 0.15, 0.21, 0.08] : [0.25, 0.33, 0.15, 0.20, 0.07];
+    const shares = dir === "cut"
+        ? [0.24, 0.32, 0.15, 0.21, 0.08]
+        : (dir === "hold" ? [0.25, 0.33, 0.15, 0.20, 0.07] : [0.25, 0.33, 0.15, 0.20, 0.07]);
+
     const schedule = [
         { name: "Завтрак", at: 9.0, share: shares[0] },
         { name: "Обед", at: 13.5, share: shares[1] },
