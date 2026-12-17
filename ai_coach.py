@@ -1207,27 +1207,6 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                     for it in source_items if (it.get("exercise_name") or it.get("name"))
                 ]
 
-            if action == "save_plan" and raw_norm and screen_plan:
-                existing_names = {
-                    (it.get("name") or it.get("exercise_name") or "").strip().lower()
-                    for it in screen_plan
-                }
-                base_list = [
-                    {
-                        "name": (it.get("name") or it.get("exercise_name") or "").strip(),
-                        "exercise_name": (it.get("exercise_name") or it.get("name") or "").strip(),
-                        "sets": _safe_int(it.get("sets"), 3),
-                        "reps": _safe_int(it.get("reps"), 12),
-                        "weight": _safe_float(it.get("weight"))
-                    }
-                    for it in screen_plan if (it.get("name") or it.get("exercise_name"))
-                ]
-                for new_it in raw_norm:
-                    if new_it["exercise_name"].lower() not in existing_names:
-                        base_list.append(new_it)
-                        existing_names.add(new_it["exercise_name"].lower())
-                raw_norm = base_list
-
                 if action == "save_plan" and raw_norm and screen_plan:
                     existing_names = {
                         (it.get("name") or it.get("exercise_name") or "").strip().lower()
@@ -1336,6 +1315,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             "mode": "chat", "workout_entry": None,
             "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
         }
+
 
 
 
