@@ -1292,27 +1292,43 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 else:
                     _SESSION_DRAFT[user.id] = norm_items
 
-            final_chat = _clean_markdown(reply_text) or "Принял, продолжаем!"
-            append_session_memory(user.id, "user", clean_msg)
-            append_session_memory(user.id, "assistant", final_chat)
+                    final_chat = _clean_markdown(reply_text)
+                    for _ in range(3):
+                        if final_chat.startswith("{") and '"reply"' in final_chat:
+                            try:
+                                inner = json.loads(final_chat)
+                                if isinstance(inner, dict) and inner.get("reply"):
+                                    final_chat = _clean_markdown(str(inner["reply"]))
+                                    continue
+                            except Exception:
+                                m_in = re.search(r'"reply"\s*:\s*"((?:\\.|[^"\\])*)"', final_chat, flags=re.DOTALL)
+                                if m_in:
+                                    final_chat = _clean_markdown(m_in.group(1).replace("\\n", "\n").replace('\\"', '"'))
+                                    continue
+                        break
+                    final_chat = final_chat or "Принял, продолжаем!"
+
+                    append_session_memory(user.id, "user", clean_msg)
+                    append_session_memory(user.id, "assistant", final_chat)
+                    return {
+                        "reply": final_chat, "mode": "chat", "workout_entry": None,
+                        "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
+                    }
+
+                fallback_reply = _clean_markdown(llm_raw)
+                append_session_memory(user.id, "user", clean_msg)
+                append_session_memory(user.id, "assistant", fallback_reply)
+                return {
+                    "reply": fallback_reply, "mode": "chat", "workout_entry": None,
+                    "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
+                }
+
             return {
-                "reply": final_chat, "mode": "chat", "workout_entry": None,
+                "reply": f"На связи, {first_name}! Что-то связь с сервером на секунду подвисла — повтори, пожалуйста, что там у нас.",
+                "mode": "chat", "workout_entry": None,
                 "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
             }
 
-        fallback_reply = _clean_markdown(llm_raw)
-        append_session_memory(user.id, "user", clean_msg)
-        append_session_memory(user.id, "assistant", fallback_reply)
-        return {
-            "reply": fallback_reply, "mode": "chat", "workout_entry": None,
-            "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
-        }
-
-    return {
-        "reply": f"На связи, {first_name}! Что-то связь с сервером на секунду подвисла — повтори, пожалуйста, что там у нас.",
-        "mode": "chat", "workout_entry": None,
-        "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
-    }
 
 
 
