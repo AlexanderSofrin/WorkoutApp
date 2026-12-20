@@ -889,21 +889,37 @@ def _extract_items_from_text(text: str) -> list[dict]:
         if len(ex_name) < 3 or any(ex_name.lower().startswith(sp) for sp in skip_prefixes):
             continue
         tail = parts[1].strip()
-        has_sr = bool(re.search(r"\d+\s*(?:подход[а-я]*|x|х|\*)\s*\d+", tail.lower()))
-        has_kg = bool(re.search(r"\d+(?:[.,]\d+)?\s*кг", tail.lower()))
+        w_m_all = re.search(r"(\d+(?:[.,]\d+)?)\s*кг", tail.lower())
+        w_all = float(w_m_all.group(1).replace(",", ".")) if w_m_all else 0.0
+
+        m_paren = re.search(r"\(([\d\s,]+)\)", tail)
+        if m_paren and "," in m_paren.group(1):
+            reps_vals = [int(x) for x in re.findall(r"\d+", m_paren.group(1))]
+            if reps_vals:
+                for r_v in reps_vals:
+                    items.append({
+                        "name": ex_name,
+                        "exercise_name": ex_name,
+                        "sets": 1,
+                        "reps": r_v,
+                        "weight": w_all
+                    })
+                continue
+
+        has_sr = bool(re.search(r"\d+\s*(?:подход[а-я]*|x|х|\*)\s*(?:по\s*)?\d+", tail.lower()))
+        has_kg = bool(w_m_all)
         if not has_sr and not has_kg:
             continue
         if not has_sr and has_kg:
-            w_m = re.search(r"(\d+(?:[.,]\d+)?)\s*кг", tail.lower())
-            weight = float(w_m.group(1).replace(",", ".")) if w_m else 0.0
             items.append({
                 "name": ex_name,
                 "exercise_name": ex_name,
                 "sets": 3,
                 "reps": 12,
-                "weight": weight
+                "weight": w_all
             })
             continue
+
         segments = re.split(r"\)\s*,\s*|;\s*", tail)
         for seg in segments:
             seg_clean = seg.strip()
@@ -1285,6 +1301,18 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                     "reply": final_reply, "mode": "workout_logged", "suggested_plan": norm_items,
                     "target_date": log_date_str, "workout_entry": None, "updated_weight_kg": None
                 }
+            if action in ("save_notebook", "save_plan") and not norm_items:
+                warn_reply = (
+                    f"{first_name}, не увидел список упражнений для сохранения. "
+                    f"Повтори их одним сообщением (например: «Подтягивания 5 подходов, отжимания 2×24») — и я сразу запишу!"
+                )
+                append_session_memory(user.id, "user", clean_msg)
+                append_session_memory(user.id, "assistant", warn_reply)
+                return {
+                    "reply": warn_reply, "mode": "chat", "workout_entry": None,
+                    "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
+                }
+
 
             if norm_items:
                 if "добавить эту тренировку в план" in reply_text.lower() or "добавляем эту тренировку в план" in reply_text.lower():
