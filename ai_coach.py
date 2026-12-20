@@ -893,18 +893,24 @@ def _extract_items_from_text(text: str) -> list[dict]:
         w_all = float(w_m_all.group(1).replace(",", ".")) if w_m_all else 0.0
 
         m_paren = re.search(r"\(([\d\s,]+)\)", tail)
+        m_csv_reps = re.search(r"(?:\d+\s*[xх×\*]\s*)?(\d+(?:\s*,\s*\d+){1,})", tail)
         if m_paren and "," in m_paren.group(1):
             reps_vals = [int(x) for x in re.findall(r"\d+", m_paren.group(1))]
-            if reps_vals:
-                for r_v in reps_vals:
-                    items.append({
-                        "name": ex_name,
-                        "exercise_name": ex_name,
-                        "sets": 1,
-                        "reps": r_v,
-                        "weight": w_all
-                    })
-                continue
+        elif m_csv_reps:
+            reps_vals = [int(x) for x in re.findall(r"\d+", m_csv_reps.group(1))]
+        else:
+            reps_vals = []
+
+        if reps_vals:
+            for r_v in reps_vals:
+                items.append({
+                    "name": ex_name,
+                    "exercise_name": ex_name,
+                    "sets": 1,
+                    "reps": r_v,
+                    "weight": w_all
+                })
+            continue
 
         has_sr = bool(re.search(r"\d+\s*(?:подход[а-я]*|x|х|\*)\s*(?:по\s*)?\d+", tail.lower()))
         has_kg = bool(w_m_all)
@@ -1242,6 +1248,11 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                         base_list.append(new_it)
                         existing_names.add(new_it["exercise_name"].lower())
                 raw_norm = base_list
+            if not raw_norm and action == "chat" and reply_text:
+                parsed_reply_items = _extract_items_from_text(reply_text)
+                if parsed_reply_items:
+                    raw_norm = parsed_reply_items
+
 
             norm_items = _compact_items(raw_norm, is_done=(action != "save_plan"))
 
