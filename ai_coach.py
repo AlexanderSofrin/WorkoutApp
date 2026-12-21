@@ -577,6 +577,8 @@ def _build_user_context(user: User, db: Session, target_date: str | None = None)
     last_weight_log = next((n for n in nutri_rows if n.weight_kg is not None), None)
     weight_freshness_note = ""
     today_key = now.strftime("%Y-%m-%d")
+    _WEIGHT_REMINDED_DAY.clear() if len(_WEIGHT_REMINDED_DAY) > 50 else None
+
     already_reminded = (_WEIGHT_REMINDED_DAY.get(user.id) == today_key)
     if not already_reminded:
         if last_weight_log:
