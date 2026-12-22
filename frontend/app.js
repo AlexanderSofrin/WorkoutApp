@@ -147,6 +147,8 @@ async function showDashboard() {
     renderPlan();
 
     await fetch("/workouts/claim-legacy", { method: "POST", headers: authHeaders() });
+    await syncOfflineWorkouts(true);
+
     await Promise.all([loadSupport(), loadNutrition(), loadExercisesCatalog(), loadRecommendation(), loadAnalytics(), loadCoachHistory()]);
 }
 
@@ -1139,10 +1141,98 @@ function renderPlan() {
 
 }
 
+const OFFLINE_WORKOUTS_KEY = "wv_offline_workouts_v1";
+let _isSyncingOfflineWorkouts = false;
+
+function _enqueueOfflineWorkout(payload) {
+    const queue = JSON.parse(localStorage.getItem(OFFLINE_WORKOUTS_KEY) || "[]");
+    queue.push({ ...payload, queued_at: Date.now() });
+    localStorage.setItem(OFFLINE_WORKOUTS_KEY, JSON.stringify(queue));
+    return queue.length;
+}
+
+async function _postWorkoutOrQueue(payload) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return { queued: true, count: _enqueueOfflineWorkout(payload) };
+    }
+    try {
+        const res = await fetch("/workouts/", {
+            method: "POST",
+            headers: authHeaders(),
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) return { queued: false, ok: true };
+        if (res.status >= 500) {
+            return { queued: true, count: _enqueueOfflineWorkout(payload) };
+        }
+        return { queued: false, ok: false };
+    } catch (e) {
+        return { queued: true, count: _enqueueOfflineWorkout(payload) };
+    }
+}
+
+async function syncOfflineWorkouts(notifyUser = true) {
+    if (_isSyncingOfflineWorkouts || !token) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    const queue = JSON.parse(localStorage.getItem(OFFLINE_WORKOUTS_KEY) || "[]");
+    if (!Array.isArray(queue) || queue.length === 0) return;
+
+    _isSyncingOfflineWorkouts = true;
+    const remaining = [];
+    let syncedCount = 0;
+
+    try {
+        for (const item of queue) {
+            const { queued_at, ...payload } = item;
+            try {
+                const res = await fetch("/workouts/", {
+                    method: "POST",
+                    headers: authHeaders(),
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    syncedCount++;
+                } else if (res.status >= 500) {
+                    remaining.push(item);
+                }
+            } catch (e) {
+                remaining.push(item);
+            }
+        }
+        if (remaining.length > 0) {
+            localStorage.setItem(OFFLINE_WORKOUTS_KEY, JSON.stringify(remaining));
+        } else {
+            localStorage.removeItem(OFFLINE_WORKOUTS_KEY);
+        }
+
+        if (syncedCount > 0) {
+            await Promise.all([loadSupport(), loadNutrition(), loadAnalytics()]);
+            if (notifyUser) {
+                const st = document.getElementById("planSaveStatus") || document.getElementById("saveStatus");
+                if (st) {
+                    st.style.color = "#34d399";
+                    st.textContent = `✓ Связь восстановлена: синхронизировано офлайн-записей (${syncedCount} поз.) в PostgreSQL!`;
+                    st.classList.remove("hidden");
+                    setTimeout(() => st.classList.add("hidden"), 4500);
+                }
+            }
+        }
+    } finally {
+        _isSyncingOfflineWorkouts = false;
+    }
+}
+
+window.addEventListener("online", () => {
+    syncOfflineWorkouts(true);
+});
+
 async function saveWholePlan() {
     if (workoutPlan.length === 0) return;
     const st = document.getElementById("planSaveStatus");
     const chosenDate = document.getElementById("workoutDateInput")?.value || null;
+    let queuedTotal = 0;
+    let sentTotal = 0;
+
     for (const item of workoutPlan) {
         const payload = {
             exercise_name: item.name,
@@ -1151,14 +1241,25 @@ async function saveWholePlan() {
             weight: parseFloat(item.weight) || 0,
             workout_date: chosenDate
         };
-        await fetch("/workouts/", { method: "POST", headers: authHeaders(), body: JSON.stringify(payload) });
+        const r = await _postWorkoutOrQueue(payload);
+        if (r.queued) queuedTotal = r.count;
+        else if (r.ok) sentTotal++;
     }
+
     if (st) {
-        st.textContent = `Вся тренировка (${workoutPlan.length} поз.) записана в PostgreSQL!`;
+        if (queuedTotal > 0) {
+            st.style.color = "#fbbf24";
+            st.textContent = `⚡ Нет сети: сохранено в офлайн-очередь телефона (${queuedTotal} поз.) — улетит в БД при появлении интернета!`;
+        } else {
+            st.style.color = "#34d399";
+            st.textContent = `Вся тренировка (${sentTotal} поз.) записана в PostgreSQL!`;
+        }
         st.classList.remove("hidden");
-        setTimeout(() => st.classList.add("hidden"), 3500);
+        setTimeout(() => st.classList.add("hidden"), 4200);
     }
-    await Promise.all([loadSupport(), loadNutrition(), loadAnalytics()]);
+    if (sentTotal > 0) {
+        await Promise.all([loadSupport(), loadNutrition(), loadAnalytics()]);
+    }
 }
 
 async function saveWorkout() {
@@ -1170,15 +1271,26 @@ async function saveWorkout() {
         weight: parseFloat(document.getElementById("exWeight").value) || 0,
         workout_date: chosenDate
     };
-    const res = await fetch("/workouts/", { method: "POST", headers: authHeaders(), body: JSON.stringify(payload) });
-    if (res.ok) {
-        const st = document.getElementById("saveStatus");
-        st.textContent = "Подход сохранён в PostgreSQL 17!";
-        st.classList.remove("hidden");
-        setTimeout(() => st.classList.add("hidden"), 3000);
+    const r = await _postWorkoutOrQueue(payload);
+    const st = document.getElementById("saveStatus");
+    if (r.queued) {
+        if (st) {
+            st.style.color = "#fbbf24";
+            st.textContent = `⚡ Нет сети: подход сохранён в телефон (в очереди: ${r.count}) — отправится в БД при появлении связи!`;
+            st.classList.remove("hidden");
+            setTimeout(() => st.classList.add("hidden"), 4200);
+        }
+    } else if (r.ok) {
+        if (st) {
+            st.style.color = "#34d399";
+            st.textContent = "Подход сохранён в PostgreSQL 17!";
+            st.classList.remove("hidden");
+            setTimeout(() => st.classList.add("hidden"), 3000);
+        }
         await Promise.all([loadSupport(), loadNutrition(), loadAnalytics()]);
     }
 }
+
 
 async function loadSupport() {
     const res = await fetch("/coach/support?tired_after_shift=false", { headers: authHeaders() });
