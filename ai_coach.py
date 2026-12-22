@@ -1244,6 +1244,43 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                     }
                     for it in source_items if (it.get("exercise_name") or it.get("name"))
                 ]
+            if action == "save_plan" and screen_plan:
+                # Страховка: если LLM не положила новое упражнение из фразы пользователя в raw_norm — парсим прямо из clean_msg
+                has_new = any(
+                    it["exercise_name"].lower() not in {
+                        (s.get("name") or s.get("exercise_name") or "").strip().lower() for s in screen_plan
+                    }
+                    for it in raw_norm
+                )
+                if not has_new:
+                    m_tail = re.search(r"(?:добав\w*|допиш\w*|включ\w*|постав\w*|закин\w*)\s+(?:пожалуйста\s+|ещ[её]\s+)*(.+)", low_msg)
+                    if m_tail:
+                        t_str = m_tail.group(1).strip()
+                        s_v, r_v, w_v = 1, 12, 0.0
+                        m_w = re.search(r"(\d+(?:[.,]\d+)?)\s*кг", t_str)
+                        if m_w:
+                            w_v = float(m_w.group(1).replace(",", "."))
+                        m_sr1 = re.search(r"(\d+|один|два|три|четыре|пять)\s*(?:подход[а-я]*|x|х|\*)\s*(?:по\s*)?(\d+)", t_str)
+                        m_sr2 = re.search(r"(\d+)\s*(?:раз[а]?|повтор[а-я]*)\s*(\d+|один|два|три|четыре|пять)\s*подход[а-я]*", t_str)
+                        if m_sr1:
+                            s_v = _safe_int(m_sr1.group(1), 1)
+                            r_v = _safe_int(m_sr1.group(2), 12)
+                        elif m_sr2:
+                            r_v = _safe_int(m_sr2.group(1), 12)
+                            s_v = _safe_int(m_sr2.group(2), 1)
+                        ex_clean = re.split(
+                            r"\b(?:\d+|один|два|три|четыре|пять)\s*(?:подход|раз|повтор|x|х|\*)|\d+(?:[.,]\d+)?\s*кг",
+                            t_str
+                        )[0].strip(" ,.-")
+                        if len(ex_clean) >= 3:
+                            ex_cat = _match_catalog_exercise(ex_clean, db)
+                            raw_norm.append({
+                                "name": ex_cat,
+                                "exercise_name": ex_cat,
+                                "sets": s_v,
+                                "reps": r_v,
+                                "weight": w_v
+                            })
 
             if action == "save_plan" and raw_norm and screen_plan:
                 existing_names = {
