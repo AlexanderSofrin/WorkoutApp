@@ -819,7 +819,7 @@ _PLAN_TARGETS_RE = re.compile(
 )
 
 
-def _has_explicit_record_intent(low_msg: str, user_id: int, check_prev: bool = True) -> tuple[bool, bool]:
+def _has_explicit_record_intent(low_msg: str, user_id: int, check_prev: bool = True, has_active_screen_plan: bool = False) -> tuple[bool, bool]:
     if _is_negated_or_discussion(low_msg):
         return False, False
 
@@ -828,6 +828,11 @@ def _has_explicit_record_intent(low_msg: str, user_id: int, check_prev: bool = T
     has_nb_target = bool(_NOTEBOOK_TARGETS_RE.search(low_msg))
 
     want_plan = has_plan_target and (has_verb or "в план" in low_msg or "запланир" in low_msg)
+    # Если на экране уже есть активный план и пользователь говорит «добавь ещё <упражнение>...» — дописываем прямо в план!
+    if not want_plan and has_active_screen_plan and not has_nb_target:
+        if re.search(r"\b(?:добав\w*|допиш\w*|включ\w*|постав\w*|закин\w*)\b", low_msg):
+            want_plan = True
+
     want_notebook = not want_plan and (
         (has_verb and has_nb_target)
         or any(p in low_msg for p in ("в блокнот", "в журнал", "в дневник", "в календарь", "в базу", "в бд"))
@@ -842,6 +847,7 @@ def _has_explicit_record_intent(low_msg: str, user_id: int, check_prev: bool = T
             elif _SAVE_VERBS_RE.search(last_user) or _NOTEBOOK_TARGETS_RE.search(last_user):
                 want_notebook = True
     return want_plan, want_notebook
+
 
 def _extract_items_from_text(text: str) -> list[dict]:
     """Страховка: вытаскивает список упражнений из ответа тренера (в одной или двух строках)."""
@@ -1153,15 +1159,24 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             reply_text = str(parsed_obj.get("reply") or "").strip()
             action = str(parsed_obj.get("action") or "chat").strip()
             raw_items = parsed_obj.get("items")
-            want_plan_flag, want_nb_flag = _has_explicit_record_intent(low_msg, user.id, check_prev=False)
+            want_plan_flag, want_nb_flag = _has_explicit_record_intent(
+                low_msg, user.id, check_prev=False, has_active_screen_plan=bool(screen_plan)
+            )
             if want_plan_flag and action == "chat":
                 action = "save_plan"
             elif want_nb_flag and action == "chat":
                 action = "save_notebook"
 
+            _WORD_TO_INT = {
+                "один": 1, "одна": 1, "два": 2, "две": 2, "три": 3,
+                "четыре": 4, "пять": 5, "шесть": 6, "семь": 7, "восемь": 8
+            }
 
             def _safe_int(val, default_v: int) -> int:
-                m_num = re.search(r"\d+", str(val or ""))
+                s_val = str(val or "").strip().lower()
+                if s_val in _WORD_TO_INT:
+                    return _WORD_TO_INT[s_val]
+                m_num = re.search(r"\d+", s_val)
                 return max(1, int(m_num.group(0))) if m_num else default_v
 
             def _safe_float(val) -> float:
