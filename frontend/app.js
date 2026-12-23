@@ -480,7 +480,7 @@ async function askAiCoach(customText = null) {
             localStorage.setItem("wv_scheduled_plans", JSON.stringify(schedMap));
             renderCalendar();
             renderCalDayDetails(d.target_date);
-        } else if (d.mode === "plan_scheduled" && Array.isArray(d.suggested_plan) && d.target_date) {
+        }   else if (d.mode === "plan_scheduled" && Array.isArray(d.suggested_plan) && d.target_date) {
             const schedMap = JSON.parse(localStorage.getItem("wv_scheduled_plans") || "{}");
             schedMap[d.target_date] = d.suggested_plan.map(item => ({
                 name: item.exercise_name,
@@ -490,13 +490,11 @@ async function askAiCoach(customText = null) {
                 weight: item.weight || 0
             }));
             localStorage.setItem("wv_scheduled_plans", JSON.stringify(schedMap));
-            workoutPlan = [];
-            savePlanStorage();
-            renderPlan();
             selectedDateStr = d.target_date;
             renderCalendar();
             renderCalDayDetails(d.target_date);
-            appendAiChat("Система", `✓ Тренировка сохранена в календарь на ${d.target_date} и убрана из текущего списка.`, "#c084fc");
+            appendAiChat("Система", `✓ Тренировка сохранена в календарь на ${d.target_date} (текущий план на сегодня сохранён).`, "#c084fc");
+
         } else if (d.mode === "plan_approved" && Array.isArray(d.suggested_plan)) {
             if (d.target_date) {
                 const dateInp = document.getElementById("workoutDateInput");

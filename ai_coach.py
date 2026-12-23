@@ -1244,8 +1244,28 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                     }
                     for it in source_items if (it.get("exercise_name") or it.get("name"))
                 ]
-            if action == "save_plan" and screen_plan:
-                # Страховка: если LLM не положила новое упражнение из фразы пользователя в raw_norm — парсим прямо из clean_msg
+            today_iso = _now_msk().strftime("%Y-%m-%d")
+            plan_date = saved_date or today_iso
+            is_future_plan = plan_date > today_iso
+
+            if action == "save_plan":
+                # Если в _PENDING_PLANS лежит предложенный тренером план и атлет просто подтвердил («Да, добавь в план») — берём точный список из буфера без обрезки от LLM
+                pending_items = (pending.get("items") or []) if isinstance(pending, dict) else []
+                is_simple_confirm = len(low_msg.split()) <= 6 and not re.search(r"\d+", low_msg)
+                if pending_items and (is_simple_confirm or len(raw_norm) < len(pending_items)):
+                    raw_norm = [
+                        {
+                            "name": (it.get("exercise_name") or it.get("name") or "").strip(),
+                            "exercise_name": (it.get("exercise_name") or it.get("name") or "").strip(),
+                            "sets": _safe_int(it.get("sets"), 3),
+                            "reps": _safe_int(it.get("reps"), 12),
+                            "weight": _safe_float(it.get("weight"))
+                        }
+                        for it in pending_items if (it.get("exercise_name") or it.get("name"))
+                    ]
+
+            if action == "save_plan" and not is_future_plan and screen_plan:
+                # Страховка дозаписи в сегодняшний план прямо из фразы пользователя
                 has_new = any(
                     it["exercise_name"].lower() not in {
                         (s.get("name") or s.get("exercise_name") or "").strip().lower() for s in screen_plan
@@ -1253,15 +1273,19 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                     for it in raw_norm
                 )
                 if not has_new:
-                    m_tail = re.search(r"(?:добав\w*|допиш\w*|включ\w*|постав\w*|закин\w*)\s+(?:пожалуйста\s+|ещ[её]\s+)*(.+)", low_msg)
+                    m_tail = re.search(
+                        r"(?:добав\w*|допиш\w*|включ\w*|постав\w*|закин\w*)\s+(?:пожалуйста\s+|ещ[её]\s+)*(.+)",
+                        low_msg)
                     if m_tail:
                         t_str = m_tail.group(1).strip()
                         s_v, r_v, w_v = 1, 12, 0.0
                         m_w = re.search(r"(\d+(?:[.,]\d+)?)\s*кг", t_str)
                         if m_w:
                             w_v = float(m_w.group(1).replace(",", "."))
-                        m_sr1 = re.search(r"(\d+|один|два|три|четыре|пять)\s*(?:подход[а-я]*|x|х|\*)\s*(?:по\s*)?(\d+)", t_str)
-                        m_sr2 = re.search(r"(\d+)\s*(?:раз[а]?|повтор[а-я]*)\s*(\d+|один|два|три|четыре|пять)\s*подход[а-я]*", t_str)
+                        m_sr1 = re.search(r"(\d+|один|два|три|четыре|пять)\s*(?:подход[а-я]*|x|х|\*)\s*(?:по\s*)?(\d+)",
+                                          t_str)
+                        m_sr2 = re.search(
+                            r"(\d+)\s*(?:раз[а]?|повтор[а-я]*)\s*(\d+|один|два|три|четыре|пять)\s*подход[а-я]*", t_str)
                         if m_sr1:
                             s_v = _safe_int(m_sr1.group(1), 1)
                             r_v = _safe_int(m_sr1.group(2), 12)
@@ -1282,7 +1306,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                                 "weight": w_v
                             })
 
-            if action == "save_plan" and raw_norm and screen_plan:
+            if action == "save_plan" and not is_future_plan and raw_norm and screen_plan:
                 existing_names = {
                     (it.get("name") or it.get("exercise_name") or "").strip().lower()
                     for it in screen_plan
@@ -1302,11 +1326,11 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                         base_list.append(new_it)
                         existing_names.add(new_it["exercise_name"].lower())
                 raw_norm = base_list
+
             if not raw_norm and action == "chat" and reply_text:
                 parsed_reply_items = _extract_items_from_text(reply_text)
                 if parsed_reply_items:
                     raw_norm = parsed_reply_items
-
 
             norm_items = _compact_items(raw_norm, is_done=(action != "save_plan"))
 
@@ -1315,10 +1339,21 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
                 _SESSION_DRAFT.pop(user.id, None)
                 lines, total_sets, total_tonnage = _format_draft_lines(norm_items)
                 ton_note = f", тоннаж **{round(total_tonnage)} кг**" if total_tonnage > 0 else ""
-                plan_date = saved_date or _now_msk().strftime("%Y-%m-%d")
+                if is_future_plan:
+                    final_reply = (
+                            f"**Запланировал тренировку в календаре на {plan_date} ({total_sets} подх.{ton_note}):**\n\n"
+                            + "\n".join(lines)
+                            + f"\n\nТекущий план на сегодня не трогал — когда наступит **{plan_date}**, просто нажми в календаре «Загрузить в план тренировки»."
+                    )
+                    append_session_memory(user.id, "user", clean_msg)
+                    append_session_memory(user.id, "assistant", final_reply)
+                    return {
+                        "reply": final_reply, "mode": "plan_scheduled", "suggested_plan": norm_items,
+                        "target_date": plan_date, "workout_entry": None, "updated_weight_kg": None
+                    }
                 final_reply = (
-                    f"**Обновил «План тренировки» на {plan_date} ({total_sets} подх.{ton_note}):**\n\n"
-                    + "\n".join(lines)
+                        f"**Обновил «План тренировки» на {plan_date} ({total_sets} подх.{ton_note}):**\n\n"
+                        + "\n".join(lines)
                 )
                 append_session_memory(user.id, "user", clean_msg)
                 append_session_memory(user.id, "assistant", final_reply)
