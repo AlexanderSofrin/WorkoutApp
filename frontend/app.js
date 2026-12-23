@@ -1244,13 +1244,28 @@ async function saveWholePlan() {
         else if (r.ok) sentTotal++;
     }
 
+    if (sentTotal > 0 || queuedTotal > 0) {
+        // Тренировка успешно улетела в PostgreSQL (или в офлайн-очередь) — очищаем текущий план на экране
+        if (chosenDate) {
+            const schedMap = JSON.parse(localStorage.getItem("wv_scheduled_plans") || "{}");
+            if (schedMap[chosenDate]) {
+                delete schedMap[chosenDate];
+                localStorage.setItem("wv_scheduled_plans", JSON.stringify(schedMap));
+            }
+        }
+        workoutPlan = [];
+        savePlanStorage();
+        renderPlan();
+        if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
+    }
+
     if (st) {
         if (queuedTotal > 0) {
             st.style.color = "#fbbf24";
-            st.textContent = `⚡ Нет сети: сохранено в офлайн-очередь телефона (${queuedTotal} поз.) — улетит в БД при появлении интернета!`;
+            st.textContent = `⚡ Нет сети: тренировка ушла в офлайн-очередь (${queuedTotal} поз.) — отправится в БД при появлении интернета!`;
         } else {
             st.style.color = "#34d399";
-            st.textContent = `Вся тренировка (${sentTotal} поз.) записана в PostgreSQL!`;
+            st.textContent = `✓ Тренировка (${sentTotal} поз.) улетела в PostgreSQL и календарь!`;
         }
         st.classList.remove("hidden");
         setTimeout(() => st.classList.add("hidden"), 4200);
@@ -1259,6 +1274,7 @@ async function saveWholePlan() {
         await Promise.all([loadSupport(), loadNutrition(), loadAnalytics()]);
     }
 }
+
 
 async function saveWorkout() {
     const chosenDate = document.getElementById("workoutDateInput")?.value || null;
