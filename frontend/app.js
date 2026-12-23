@@ -1765,13 +1765,203 @@ function renderCalendar() {
         `<span>Расход: <strong style="color:#fbbf24;">~${monthTotalKcal} ккал</strong> (ср. <strong>~${avgKcal} ккал</strong>/трен.)</span>`;
 }
 
+let calEditMode = false;
+let calEditDate = "";
+let calEditItems = [];
+let draggedCalEditIdx = null;
+
+function startCalDayEdit(dateStr) {
+    const dayItems = allWorkoutsCache
+        .filter(w => w.created_at && new Date(w.created_at).toLocaleDateString("sv-SE") === dateStr)
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || a.id - b.id);
+    calEditMode = true;
+    calEditDate = dateStr;
+    calEditItems = dayItems.map(w => ({
+        name: w.exercise_name,
+        sets: w.sets || 3,
+        reps: w.reps || 12,
+        weight: w.weight || 0
+    }));
+    renderCalDayDetails(dateStr);
+}
+
+function cancelCalDayEdit() {
+    calEditMode = false;
+    calEditDate = "";
+    calEditItems = [];
+    renderCalDayDetails(selectedDateStr);
+}
+
+function updateCalEditField(idx, field, val) {
+    if (!calEditItems[idx]) return;
+    if (field === "name") calEditItems[idx].name = String(val || "").trim();
+    else if (field === "weight") calEditItems[idx].weight = parseFloat(val) || 0;
+    else calEditItems[idx][field] = Math.max(1, parseInt(val, 10) || 1);
+}
+
+function removeCalEditItem(idx) {
+    calEditItems.splice(idx, 1);
+    renderCalDayDetails(calEditDate);
+}
+
+function reorderCalEditItems(fromIdx, toIdx) {
+    if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+    const [moved] = calEditItems.splice(fromIdx, 1);
+    calEditItems.splice(toIdx, 0, moved);
+    renderCalDayDetails(calEditDate);
+    if (navigator.vibrate) navigator.vibrate(25);
+}
+
+function handleCalEditSearch(query) {
+    const box = document.getElementById("calEditAutocomplete");
+    if (!box) return;
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+    }
+    const matches = (allExercisesCatalog || [])
+        .filter(ex => ex.name.toLowerCase().includes(q))
+        .slice(0, 5);
+    if (matches.length === 0) {
+        box.classList.add("hidden");
+        return;
+    }
+    box.innerHTML = matches.map(ex => {
+        const safeName = ex.name.replace(/'/g, "\\'");
+        return `<div class="ac-item" onclick="addCalEditExercise('${safeName}')"><span>${ex.name}</span><span style="color:#34d399; font-weight:700;">＋</span></div>`;
+    }).join("");
+    box.classList.remove("hidden");
+}
+
+function addCalEditExercise(customName = null) {
+    const inp = document.getElementById("calEditNewExInput");
+    const exName = (customName !== null ? customName : (inp ? inp.value : "")).trim();
+    if (!exName) return;
+    calEditItems.push({ name: exName, sets: 3, reps: 12, weight: 0 });
+    renderCalDayDetails(calEditDate);
+    if (navigator.vibrate) navigator.vibrate(25);
+}
+
+async function saveCalDayEdit() {
+    if (!calEditDate) return;
+    const cleanItems = calEditItems
+        .filter(it => (it.name || "").trim().length > 0)
+        .map(it => ({
+            exercise_name: it.name.trim(),
+            sets: Math.max(1, parseInt(it.sets, 10) || 1),
+            reps: Math.max(1, parseInt(it.reps, 10) || 1),
+            weight: parseFloat(it.weight) || 0
+        }));
+
+    const res = await fetch("/workouts/day/" + calEditDate, {
+        method: "PUT",
+        headers: authHeaders(),
+        body: JSON.stringify({ items: cleanItems })
+    });
+    if (res.ok) {
+        calEditMode = false;
+        calEditItems = [];
+        await Promise.all([loadSupport(), loadNutrition(), loadAnalytics()]);
+        if (navigator.vibrate) navigator.vibrate([30, 30, 30]);
+    }
+}
 function renderCalDayDetails(dateStr) {
     const box = document.getElementById("calDayDetails");
     if (!box) return;
 
+    if (calEditMode && calEditDate !== dateStr) {
+        calEditMode = false;
+        calEditItems = [];
+    }
+
     const parts = dateStr.split("-");
     const niceDate = `${parts[2]}.${parts[1]}.${parts[0]}`;
-    const dayItems = allWorkoutsCache.filter(w => w.created_at && new Date(w.created_at).toLocaleDateString("sv-SE") === dateStr);
+
+    if (calEditMode && calEditDate === dateStr) {
+        box.innerHTML =
+            `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">` +
+            `<strong style="color:#38bdf8;">✏️ Редактирование за ${niceDate}</strong>` +
+            `<button type="button" onclick="cancelCalDayEdit()" style="background:none; border:1px solid #334155; color:#94a3b8; border-radius:8px; padding:4px 9px; font-size:11px; cursor:pointer;">Отмена</button>` +
+            `</div>` +
+            `<div id="calEditRowsContainer"></div>` +
+            `<div style="margin-top:10px; padding-top:10px; border-top:1px solid #1e293b;">` +
+            `<div style="display:flex; gap:6px; align-items:center;">` +
+            `<input type="text" id="calEditNewExInput" placeholder="+ Добавить упражнение (поиск или своё)..." oninput="handleCalEditSearch(this.value)" style="margin:0; padding:8px 10px; font-size:12.5px; flex:1;">` +
+            `<button type="button" onclick="addCalEditExercise()" class="icon-btn" style="background:rgba(52,211,153,0.16); border-color:#34d399; color:#34d399; min-width:38px; min-height:36px;">＋</button>` +
+            `</div>` +
+            `<div id="calEditAutocomplete" class="autocomplete-box hidden" style="margin-top:4px;"></div>` +
+            `</div>` +
+            `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">` +
+            `<button type="button" onclick="saveCalDayEdit()" class="btn-primary btn-green" style="padding:9px; font-size:12.5px; min-height:38px;">✓ Сохранить изменения</button>` +
+            `<button type="button" onclick="cancelCalDayEdit()" class="btn-primary" style="background:#1e293b; color:#cbd5e1; padding:9px; font-size:12.5px; min-height:38px;">Отменить</button>` +
+            `</div>`;
+
+        const rowsWrap = document.getElementById("calEditRowsContainer");
+        if (calEditItems.length === 0) {
+            rowsWrap.innerHTML = `<div style="font-size:12px; color:#94a3b8; padding:6px 0;">Список пуст. Добавь упражнение ниже или нажми «Сохранить», чтобы очистить день.</div>`;
+        } else {
+            calEditItems.forEach((item, idx) => {
+                const row = document.createElement("div");
+                row.className = "plan-row cal-edit-row";
+                row.dataset.calEditIdx = idx;
+                row.draggable = true;
+                row.style.cssText = "flex-direction:column; align-items:stretch; gap:8px; padding:9px 10px; margin-top:6px; transition:border-color 0.15s ease;";
+
+                row.addEventListener("dragstart", () => { draggedCalEditIdx = idx; row.style.opacity = "0.55"; });
+                row.addEventListener("dragend", () => { row.style.opacity = "1"; draggedCalEditIdx = null; });
+                row.addEventListener("dragover", (e) => { e.preventDefault(); row.style.borderColor = "#38bdf8"; });
+                row.addEventListener("dragleave", () => { row.style.borderColor = ""; });
+                row.addEventListener("drop", (e) => { e.preventDefault(); row.style.borderColor = ""; reorderCalEditItems(draggedCalEditIdx, idx); });
+
+                row.innerHTML =
+                    `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">` +
+                    `<span class="cal-drag-handle" title="Потяни, чтобы поменять местами" style="cursor:grab; touch-action:none; color:#64748b; font-size:18px; padding:2px 4px; user-select:none;">⠿</span>` +
+                    `<input type="text" value="${escapeHtml(item.name)}" onchange="updateCalEditField(${idx}, 'name', this.value)" style="margin:0; padding:6px 8px; font-size:13px; font-weight:700; flex:1;">` +
+                    `<button type="button" onclick="removeCalEditItem(${idx})" class="icon-btn" style="color:#fb7185; min-width:30px; min-height:30px;">✕</button>` +
+                    `</div>` +
+                    `<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; padding-left:26px;">` +
+                    `<div><span style="font-size:10px; color:#94a3b8;">Подходы</span><input type="number" value="${item.sets}" min="1" style="margin:0; padding:5px 6px; font-size:12.5px;" onchange="updateCalEditField(${idx}, 'sets', this.value)"></div>` +
+                    `<div><span style="font-size:10px; color:#94a3b8;">Повторы</span><input type="number" value="${item.reps}" min="1" style="margin:0; padding:5px 6px; font-size:12.5px;" onchange="updateCalEditField(${idx}, 'reps', this.value)"></div>` +
+                    `<div><span style="font-size:10px; color:#94a3b8;">Вес (кг)</span><input type="number" step="0.5" value="${item.weight}" min="0" style="margin:0; padding:5px 6px; font-size:12.5px;" onchange="updateCalEditField(${idx}, 'weight', this.value)"></div>` +
+                    `</div>`;
+                const handle = row.querySelector(".cal-drag-handle");
+                handle.addEventListener("touchstart", () => {
+                    draggedCalEditIdx = idx;
+                    row.style.opacity = "0.65";
+                    row.style.borderColor = "#38bdf8";
+                    if (navigator.vibrate) navigator.vibrate(20);
+                }, { passive: true });
+                handle.addEventListener("touchmove", (e) => {
+                    if (draggedCalEditIdx === null) return;
+                    const touch = e.touches[0];
+                    const targetEl = document.elementFromPoint(touch.clientX, touch.clientY)?.closest(".cal-edit-row");
+                    document.querySelectorAll(".cal-edit-row").forEach(el => { if (el !== row) el.style.borderColor = ""; });
+                    if (targetEl && targetEl !== row) targetEl.style.borderColor = "#34d399";
+                }, { passive: true });
+                handle.addEventListener("touchend", (e) => {
+                    row.style.opacity = "1";
+                    row.style.borderColor = "";
+                    if (draggedCalEditIdx === null) return;
+                    const touch = e.changedTouches[0];
+                    const targetEl = document.elementFromPoint(touch.clientX, touch.clientY)?.closest(".cal-edit-row");
+                    document.querySelectorAll(".cal-edit-row").forEach(el => { el.style.borderColor = ""; });
+                    const targetIdx = targetEl ? parseInt(targetEl.dataset.calEditIdx, 10) : null;
+                    const from = draggedCalEditIdx;
+                    draggedCalEditIdx = null;
+                    if (targetIdx !== null && !Number.isNaN(targetIdx)) reorderCalEditItems(from, targetIdx);
+                });
+
+                rowsWrap.appendChild(row);
+            });
+        }
+        return;
+    }
+
+    const dayItems = allWorkoutsCache
+        .filter(w => w.created_at && new Date(w.created_at).toLocaleDateString("sv-SE") === dateStr)
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || a.id - b.id);
 
     if (dayItems.length === 0) {
         const schedMap = JSON.parse(localStorage.getItem("wv_scheduled_plans") || "{}");
@@ -1799,9 +1989,12 @@ function renderCalDayDetails(dateStr) {
         }
 
         box.innerHTML =
-            `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">` +
             `<strong style="color:#38bdf8;">${niceDate}</strong>` +
-            `<span class="badge" style="background:rgba(148,163,184,0.15); color:#cbd5e1;">День отдыха и восстановления</span>` +
+            `<div style="display:flex; align-items:center; gap:6px;">` +
+            `<span class="badge" style="background:rgba(148,163,184,0.15); color:#cbd5e1;">День отдыха</span>` +
+            `<button type="button" onclick="startCalDayEdit('${dateStr}')" style="background:#1e293b; border:1px solid #334155; color:#38bdf8; border-radius:8px; padding:4px 8px; font-size:11px; font-weight:600; cursor:pointer;">＋ Добавить</button>` +
+            `</div>` +
             `</div>` +
             `<div style="color:#94a3b8; font-size:12px;">В этот день силовых записей нет — организм восстанавливал мышцы, связки и ЦНС (протокол Zero-Shame).</div>`;
         return;
@@ -1826,13 +2019,15 @@ function renderCalDayDetails(dateStr) {
     box.innerHTML =
         `<div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">` +
         `<strong style="color:#34d399;">Тренировка за ${niceDate}</strong>` +
-        `<div style="display:flex; gap:6px; flex-wrap:wrap;">` +
+        `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">` +
         `<span class="badge" style="background:rgba(251,191,36,0.16); color:#fbbf24;">🔥 ~${burnedKcal} ккал</span>` +
         `<span class="badge" style="background:rgba(52,211,153,0.18); color:#34d399;">Тоннаж: ${Math.round(totalTon * 10) / 10} кг</span>` +
+        `<button type="button" onclick="startCalDayEdit('${dateStr}')" style="background:rgba(56,189,248,0.15); border:1px solid #38bdf8; color:#7dd3fc; border-radius:8px; padding:4px 9px; font-size:11px; font-weight:700; cursor:pointer;">✏️ Редактировать</button>` +
         `</div>` +
         `</div>` +
         rowsHtml;
 }
+
 
 
 

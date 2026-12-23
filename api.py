@@ -406,6 +406,61 @@ def delete_workout(
     db.delete(workout)
     db.commit()
     return {"status": "deleted", "deleted_id": workout_id}
+class DayWorkoutItemUpdate(BaseModel):
+    exercise_name: str = Field(min_length=1, max_length=100)
+    sets: int = Field(gt=0)
+    reps: int = Field(gt=0)
+    weight: float = Field(default=0.0, ge=0)
+
+
+class DayWorkoutBatchUpdate(BaseModel):
+    items: list[DayWorkoutItemUpdate]
+
+
+@app.put("/workouts/day/{workout_date}")
+def replace_day_workouts(
+    workout_date: str,
+    payload: DayWorkoutBatchUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Полностью обновляет состав и порядок упражнений тренировки за выбранный день (YYYY-MM-DD)."""
+    try:
+        parsed_d = datetime.strptime(workout_date.strip(), "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Неверный формат даты, ожидается YYYY-MM-DD")
+
+    day_start = parsed_d.replace(hour=0, minute=0, second=0, microsecond=0)
+    day_end = day_start + timedelta(days=1)
+
+    existing_rows = (
+        db.query(Workout)
+        .filter(
+            Workout.user_id == current_user.id,
+            Workout.created_at >= day_start,
+            Workout.created_at < day_end
+        )
+        .all()
+    )
+    base_dt = existing_rows[0].created_at if (existing_rows and existing_rows[0].created_at) else parsed_d.replace(hour=12, minute=0, second=0)
+
+    for row in existing_rows:
+        db.delete(row)
+    db.flush()
+
+    for idx, it in enumerate(payload.items):
+        db.add(Workout(
+            user_id=current_user.id,
+            exercise_name=it.exercise_name.strip(),
+            sets=it.sets,
+            reps=it.reps,
+            weight=float(it.weight or 0.0),
+            created_at=base_dt + timedelta(seconds=idx)
+        ))
+
+    db.commit()
+    return {"status": "updated", "date": workout_date, "count": len(payload.items)}
+
 
 # ==============================================================================================
 # УМНЫЙ ТРЕНЕР (ГЕНЕРАТОР РЕКОМЕНДАЦИЙ НА ОСНОВЕ ВОССТАНОВЛЕНИЯ И ЗАЩИТЫ СУСТАВОВ)
