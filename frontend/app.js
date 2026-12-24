@@ -146,11 +146,31 @@ async function showDashboard() {
     switchTab(savedTab);
     renderPlan();
 
-    await fetch("/workouts/claim-legacy", { method: "POST", headers: authHeaders() });
-    await syncOfflineWorkouts(true);
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        const offlineName = _wvProfile.fullName || localStorage.getItem("wv_username") || "АТЛЕТ";
+        const nameEl = document.getElementById("profileModalName");
+        if (nameEl) nameEl.textContent = offlineName;
+        _syncGoalCardsUI();
+        renderSampleMenu();
+        renderCalendar();
+        renderCalDayDetails(selectedDateStr);
+        return;
+    }
 
-    await Promise.all([loadSupport(), loadNutrition(), loadExercisesCatalog(), loadRecommendation(), loadAnalytics(), loadCoachHistory()]);
+    try {
+        await fetch("/workouts/claim-legacy", { method: "POST", headers: authHeaders() });
+        await syncOfflineWorkouts(true);
+        await Promise.allSettled([
+            loadSupport(),
+            loadNutrition(),
+            loadExercisesCatalog(),
+            loadRecommendation(),
+            loadAnalytics(),
+            loadCoachHistory()
+        ]);
+    } catch (e) {}
 }
+
 
 function toggleCoachAccordion() {
     const card = document.getElementById("coachCard");
