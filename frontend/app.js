@@ -4218,4 +4218,41 @@ function renderShiftPlannerCalendar() {
             : dayTasks.map((t, idx) => `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 0; border-bottom:1px solid #1e293b;"><label style="display:flex; align-items:center; gap:7px; cursor:pointer; flex:1; margin:0; text-decoration:${t.done ? "line-through" : "none"}; color:${t.done ? "#64748b" : "#f1f5f9"};"><input type="checkbox" ${t.done ? "checked" : ""} onchange="toggleShiftTask(${idx})" style="width:15px; height:15px; margin:0; accent-color:#00ff88;"><span>${escapeHtml(t.text)}</span></label><button type="button" onclick="deleteShiftTask(${idx})" style="background:none; border:none; color:#fb7185; cursor:pointer; font-size:13px;">✕</button></div>`).join("");
     }
 }
+async function syncScheduledPlansFromServer() {
+    if (!token || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+    try {
+        const localMap = JSON.parse(localStorage.getItem("wv_scheduled_plans") || "{}");
+        const res = await fetch("/workouts/scheduled-plans", { headers: authHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        const serverMap = data.plans || {};
+        const merged = { ...serverMap, ...localMap };
+        localStorage.setItem("wv_scheduled_plans", JSON.stringify(merged));
+        if (Object.keys(localMap).length > 0) {
+            await fetch("/workouts/scheduled-plans", {
+                method: "PUT",
+                headers: authHeaders(),
+                body: JSON.stringify({ plans: merged })
+            });
+        }
+        renderCalendar();
+        renderCalDayDetails(selectedDateStr);
+    } catch (e) {}
+}
+
+const _origSetItem = localStorage.setItem.bind(localStorage);
+localStorage.setItem = function(key, val) {
+    _origSetItem(key, val);
+    if (key === "wv_scheduled_plans" && token && navigator.onLine !== false) {
+        try {
+            fetch("/workouts/scheduled-plans", {
+                method: "PUT",
+                headers: authHeaders(),
+                body: JSON.stringify({ plans: JSON.parse(val || "{}") })
+            }).catch(() => {});
+        } catch (e) {}
+    }
+};
+
+window.addEventListener("load", () => { setTimeout(syncScheduledPlansFromServer, 600); });
 

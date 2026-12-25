@@ -7,7 +7,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from db_models import User, Workout, Exercise, DailyNutritionLog, CoachMessage
+from db_models import User, Workout, Exercise, DailyNutritionLog, CoachMessage, ScheduledPlan
 
 from auth import get_db, hash_password, verify_password, create_access_token, get_current_user
 from models import init_db
@@ -1362,3 +1362,52 @@ def save_nutrition_log(
     row.checked_meals_json = data.checked_meals_json
     db.commit()
     return {"status": "saved", "log_date": data.log_date}
+
+class ScheduledPlansSync(BaseModel):
+    plans: dict[str, list[dict]] = Field(default_factory=dict)
+
+
+@app.get("/workouts/scheduled-plans")
+def get_scheduled_plans(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    import json
+    rows = db.query(ScheduledPlan).filter(ScheduledPlan.user_id == current_user.id).all()
+    result = {}
+    for r in rows:
+        try:
+            items = json.loads(r.items_json or "[]")
+            if isinstance(items, list) and len(items) > 0:
+                result[r.plan_date] = items
+        except Exception:
+            pass
+    return {"plans": result}
+
+
+@app.put("/workouts/scheduled-plans")
+def sync_scheduled_plans(
+    payload: ScheduledPlansSync,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    import json
+    existing = {
+        r.plan_date: r
+        for r in db.query(ScheduledPlan).filter(ScheduledPlan.user_id == current_user.id).all()
+    }
+    for d_str, items in payload.plans.items():
+        if items and len(items) > 0:
+            row = existing.get(d_str)
+            if not row:
+                row = ScheduledPlan(user_id=current_user.id, plan_date=d_str)
+                db.add(row)
+            row.items_json = json.dumps(items, ensure_ascii=False)
+        elif d_str in existing:
+            db.delete(existing[d_str])
+    for d_str, row in existing.items():
+        if d_str not in payload.plans:
+            db.delete(row)
+    db.commit()
+    return {"status": "synced", "days": len(payload.plans)}
+

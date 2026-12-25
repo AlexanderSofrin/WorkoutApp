@@ -101,6 +101,15 @@ class CoachMessage(Base):
     content = Column(String(4000), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
+class ScheduledPlan(Base):
+    __tablename__ = "scheduled_plans"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    plan_date = Column(String(10), nullable=False, index=True)  # Формат YYYY-MM-DD
+    items_json = Column(String(8000), default="[]")            # JSON-список упражнений плана
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
 
 if __name__ == "__main__":
 
