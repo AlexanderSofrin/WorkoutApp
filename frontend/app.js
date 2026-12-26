@@ -2384,7 +2384,8 @@ function renderUnifiedLibrary() {
         const equip = item.equipment || "Зал / Площадка";
         const tech = item.technique_tips || item.technique || "Контролируй технику и плавно опускай вес.";
         const mistakes = item.common_mistakes || "";
-        const mediaUrl = (item.image_url || "").trim();
+                const mediaUrl = (item.image_url || "").trim();
+        const peakUrl = (item.image_secondary_url || "").trim();
         const safeName = (item.name || "").replace(/'/g, "\\'");
         const kcal3 = _estimate3SetsKcal(gRu, item.name);
         const inPlanCount = workoutPlan.filter(p => p.name === item.name).length;
@@ -2396,15 +2397,17 @@ function renderUnifiedLibrary() {
         const thumbHtml = mediaUrl
             ? `<div style="position:relative; width:54px; height:60px; flex-shrink:0; border-radius:10px; overflow:hidden; border:1px solid #38bdf8; background:#070b14;">
                  <img src="${escapeHtml(mediaUrl)}" loading="lazy" alt="" style="width:100%; height:100%; object-fit:cover;">
-                 <span style="position:absolute; bottom:2px; right:2px; background:rgba(7,11,20,0.82); color:#00ff88; font-size:9px; font-weight:800; padding:1px 4px; border-radius:4px;">GIF</span>
+                 <span style="position:absolute; bottom:2px; right:2px; background:rgba(7,11,20,0.82); color:#00ff88; font-size:9px; font-weight:800; padding:1px 4px; border-radius:4px;">ANIM</span>
                </div>`
             : _buildAnatomyBadgeSvg(gRu);
 
         const bigMediaHtml = mediaUrl
-            ? `<div style="margin-bottom:8px; border-radius:10px; overflow:hidden; border:1px solid #1e293b; background:#070b14; text-align:center;">
-                 <img src="${escapeHtml(mediaUrl)}" loading="lazy" alt="${escapeHtml(item.name)}" style="max-width:100%; max-height:220px; object-fit:contain; display:block; margin:0 auto;">
+            ? `<div style="margin-bottom:8px; border-radius:10px; overflow:hidden; border:1px solid #1e293b; background:#070b14; text-align:center; padding:6px;">
+                 <img class="wv-anim-frame" data-start="${escapeHtml(mediaUrl)}" data-peak="${escapeHtml(peakUrl)}" src="${escapeHtml(mediaUrl)}" loading="lazy" alt="${escapeHtml(item.name)}" style="max-width:100%; max-height:220px; object-fit:contain; display:block; margin:0 auto;">
+                 ${peakUrl ? `<div style="font-size:10px; color:#64748b; margin-top:4px;">▶ Авто-анимация техники (Старт ↔ Пик)</div>` : ""}
                </div>`
             : "";
+
 
         return `<div style="background:#0b1120; border:1px solid #1e293b; border-radius:12px; padding:10px; transition:border-color 0.2s;">
             <div style="display:flex; align-items:center; gap:10px;">
@@ -2436,6 +2439,18 @@ const GROUP_RU_MAP = {
     "arms": "Руки",
     "core": "Пресс"
 };
+if (!window._wvAnimTickerBound) {
+    window._wvAnimTickerBound = true;
+    let _animPhase = false;
+    setInterval(() => {
+        _animPhase = !_animPhase;
+        document.querySelectorAll(".wv-anim-frame").forEach(img => {
+            if (!img.offsetParent) return;
+            const nextSrc = _animPhase ? (img.dataset.peak || img.dataset.start) : img.dataset.start;
+            if (nextSrc && img.getAttribute("src") !== nextSrc) img.setAttribute("src", nextSrc);
+        });
+    }, 850);
+}
 
 
 

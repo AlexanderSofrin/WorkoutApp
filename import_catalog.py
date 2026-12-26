@@ -4,10 +4,67 @@ from db_models import Exercise
 
 # Словарь привязки лёгких зацикленных .webp / .gif анимаций к упражнениям.
 # Файлы кладём в папку frontend/assets/exercises/ и указываем путь вида "/app/assets/exercises/имя_файла.webp"
-MEDIA_MAP = {
-    # Пример:
-    # "Махи гантелями в стороны (стоя)": "/app/assets/exercises/lateral_raise.webp",
-}
+
+import os
+
+SLUG_KEYWORDS = [
+    ("жим штанги лёжа (горизонтальная", "barbell-bench-press"),
+    ("жим штанги лёжа (наклонная", "incline-barbell-bench-press"),
+    ("жим гантелей лёжа (на горизонтальной", "dumbbell-bench-press"),
+    ("жим гантелей лёжа (на наклонной", "incline-dumbbell-bench-press"),
+    ("сведения рук на грудь (в тренажёре бабочка", "pec-deck-fly"),
+    ("сведения рук на грудь (с гантелями", "dumbbell-fly"),
+    ("отжимания для грудных (от пола", "push-up"),
+    ("отжимания для грудных (на брусьях", "chest-dip"),
+    ("вертикальная тяга верхнего блока", "lat-pulldown"),
+    ("подтягивания на перекладине", "pull-up"),
+    ("горизонтальная тяга к поясу (в блочном", "seated-cable-row"),
+    ("горизонтальная тяга к поясу (штанги в наклоне", "barbell-bent-over-row"),
+    ("тяга гантели в наклоне", "one-arm-dumbbell-row"),
+    ("шраги и укрепление верха спины (с гантелями", "dumbbell-shrug"),
+    ("шраги и укрепление верха спины (гиперэкстензия", "hyperextension"),
+    ("приседания и жимы ногами (жим ногами", "leg-press"),
+    ("приседания и жимы ногами (приседания со штангой", "barbell-back-squat"),
+    ("приседания и жимы ногами (гоблет-приседания", "goblet-squat"),
+    ("выпады и сплит-приседания (болгарские", "bulgarian-split-squat"),
+    ("выпады и сплит-приседания (выпады", "dumbbell-lunge"),
+    ("изоляция бедра и ягодиц (разгибания ног", "leg-extension"),
+    ("изоляция бедра и ягодиц (сгибания ног лёжа", "lying-leg-curl"),
+    ("изоляция бедра и ягодиц (румынская тяга с гантелями", "dumbbell-romanian-deadlift"),
+    ("изоляция бедра и ягодиц (румынская тяга со штангой", "barbell-romanian-deadlift"),
+    ("изоляция бедра и ягодиц (ягодичный мост", "barbell-hip-thrust"),
+    ("упражнения на голень (подъёмы на носки стоя", "standing-calf-raise"),
+    ("жимы на плечи (жим гантелей сидя", "seated-dumbbell-shoulder-press"),
+    ("жимы на плечи (жим арнольда", "arnold-press"),
+    ("жимы на плечи (армейский жим", "barbell-overhead-press"),
+    ("махи и отведения на среднюю и заднюю дельту (махи гантелями в стороны", "lateral-raise"),
+    ("махи и отведения на среднюю и заднюю дельту (махи в тренажёре", "plate-loaded-lateral-raise"),
+    ("махи и отведения на среднюю и заднюю дельту (махи гантелями в наклоне", "bent-over-lateral-raise"),
+    ("махи и отведения на среднюю и заднюю дельту (тяга каната к лицу", "face-pull"),
+    ("упражнения на бицепс (подъём прямого грифа", "barbell-curl"),
+    ("упражнения на бицепс (подъём ez-грифа", "ez-bar-curl"),
+    ("упражнения на бицепс (сгибания гантелей", "dumbbell-bicep-curl"),
+    ("упражнения на бицепс (сгибания рук «молотки»", "hammer-curl"),
+    ("упражнения на трицепс (разгибания рук на верхнем блоке", "tricep-pushdown"),
+    ("упражнения на трицепс (французский жим", "skullcrusher"),
+    ("упражнения на трицепс (жим штанги узким хватом", "close-grip-bench-press"),
+    ("упражнения на пресс и мышцы кора (скручивания лёжа", "crunch"),
+    ("упражнения на пресс и мышцы кора (подъём коленей в висе", "hanging-knee-raise"),
+    ("упражнения на пресс и мышцы кора (планка классическая", "plank"),
+]
+
+def resolve_media_pair(exercise_name: str):
+    low = exercise_name.lower()
+    base_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "exercises")
+    for kw, slug in SLUG_KEYWORDS:
+        if kw in low:
+            start_file = f"{slug}-start.webp"
+            peak_file = f"{slug}-peak.webp"
+            if os.path.exists(os.path.join(base_dir, start_file)):
+                peak_url = f"/app/exercises/{peak_file}" if os.path.exists(os.path.join(base_dir, peak_file)) else None
+                return f"/app/exercises/{start_file}", peak_url
+    return None, None
+
 
 # Базовый золотой фонд (уникальные акценты, которых нет в шаблонах ниже)
 BASE_CATALOG = [
@@ -91,8 +148,9 @@ def run_import():
         existing_map = {row.name.lower(): row for row in db.query(Exercise).all()}
         added = 0
         for name, mg, sg, eq, tech, sb, sk, se in clean_items:
-            media_link = MEDIA_MAP.get(name)
+            start_url, peak_url = resolve_media_pair(name)
             ex_obj = existing_map.get(name.lower())
+
             if ex_obj:
                 ex_obj.muscle_group = mg
                 ex_obj.sub_group = sg
@@ -101,8 +159,9 @@ def run_import():
                 ex_obj.safe_for_lower_back = sb
                 ex_obj.safe_for_knees = sk
                 ex_obj.safe_for_elbows = se
-                if media_link:
-                    ex_obj.image_url = media_link
+                if start_url:
+                    ex_obj.image_url = start_url
+                    ex_obj.image_secondary_url = peak_url
             else:
                 db.add(Exercise(
                     name=name,
@@ -114,7 +173,8 @@ def run_import():
                     safe_for_lower_back=sb,
                     safe_for_knees=sk,
                     safe_for_elbows=se,
-                    image_url=media_link
+                    image_url=start_url,
+                    image_secondary_url=peak_url
                 ))
                 added += 1
 
