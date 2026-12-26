@@ -72,7 +72,7 @@ def init_db():
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS goal VARCHAR(30) DEFAULT 'recomp';",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS work_schedule VARCHAR(20) DEFAULT '2/2';",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS injury_notes VARCHAR(255);",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_onboarded BOOLEAN DEFAULT FALSE;"
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_onboarded BOOLEAN DEFAULT FALSE;",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS birth_date VARCHAR(20);",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS target_weight_kg FLOAT;",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS work_type VARCHAR(20) DEFAULT 'mixed';",
@@ -94,28 +94,28 @@ def init_db():
         run_import()
         with SessionLocal() as db:
 
-             # 2. Настраиваем реальные bcrypt-пароли для основных аккаунтов (id=1 и id=2)
-        alex_pass = os.getenv("ALEX_PASSWORD", "alex2026")
-        wife_pass = os.getenv("WIFE_PASSWORD", "wife2026")
+                 # 2. Настраиваем реальные bcrypt-пароли для основных аккаунтов (id=1 и id=2)
+            alex_pass = os.getenv("ALEX_PASSWORD", "alex2026")
+            wife_pass = os.getenv("WIFE_PASSWORD", "wife2026")
 
-        alex = db.query(User).filter(User.id == 1).first()
-        if not alex:
-            db.add(User(id=1, username="Александр", password_hash=hash_password(alex_pass)))
-        elif os.getenv("ALEX_PASSWORD"):
-            alex.password_hash = hash_password(alex_pass)
+            alex = db.query(User).filter(User.id == 1).first()
+            if not alex:
+                db.add(User(id=1, username="Александр", password_hash=hash_password(alex_pass)))
+            elif os.getenv("ALEX_PASSWORD"):
+                alex.password_hash = hash_password(alex_pass)
 
-        wife = db.query(User).filter(User.id == 2).first()
-        if not wife:
-            db.add(User(id=2, username="Супруга", password_hash=hash_password(wife_pass)))
-        elif os.getenv("WIFE_PASSWORD"):
-            wife.password_hash = hash_password(wife_pass)
+            wife = db.query(User).filter(User.id == 2).first()
+            if not wife:
+                db.add(User(id=2, username="Супруга", password_hash=hash_password(wife_pass)))
+            elif os.getenv("WIFE_PASSWORD"):
+                wife.password_hash = hash_password(wife_pass)
 
-        # Удаляем тестовый аккаунт, если он был создан при проверке Swagger
-        test_user = db.query(User).filter(User.username == "test_atlete").first()
-        if test_user:
-            db.delete(test_user)
+            # Удаляем тестовый аккаунт, если он был создан при проверке Swagger
+            test_user = db.query(User).filter(User.username == "test_atlete").first()
+            if test_user:
+                db.delete(test_user)
 
-        db.commit()
+            db.commit()
 
 
 
