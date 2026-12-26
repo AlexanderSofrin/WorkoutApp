@@ -12,8 +12,9 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from db_models import User, Workout, Exercise, DailyNutritionLog
+from db_models import User, Workout, Exercise, DailyNutritionLog,ScheduledPlan
 from coach_parser import parse_workout_command, parse_weight_update, parse_batch_workout_log, parse_target_weight_update
+
 
 
 # ==============================================================================================
@@ -711,8 +712,23 @@ def _format_draft_lines(items: list[dict]) -> tuple[list[str], int, float]:
 
 
 
-def _handle_schedule_dialog(user_id: int, message: str, scheduled_plans: Optional[dict], first_name: str) -> Optional[dict]:
-    sched = scheduled_plans or {}
+def _load_user_scheduled_plans(user_id: int, db: Session, fallback: Optional[dict]) -> dict:
+    sched = dict(fallback) if isinstance(fallback, dict) else {}
+    rows = db.query(ScheduledPlan).filter(ScheduledPlan.user_id == user_id).all()
+    for r in rows:
+        try:
+            items = json.loads(r.items_json or "[]")
+            if isinstance(items, list) and len(items) > 0:
+                sched[r.plan_date] = items
+        except Exception:
+            pass
+    return sched
+
+
+
+
+def _handle_schedule_dialog(user_id: int, message: str, scheduled_plans: Optional[dict], first_name: str, db: Session) -> Optional[dict]:
+    sched = _load_user_scheduled_plans(user_id, db, scheduled_plans)
     low = message.lower().strip()
     dates = _extract_all_dates(message)
 
@@ -733,11 +749,9 @@ def _handle_schedule_dialog(user_id: int, message: str, scheduled_plans: Optiona
             d_fmt = datetime.strptime(dst_date, "%Y-%m-%d").strftime("%d.%m.%Y")
             names = ", ".join(it.get("name") or it.get("exercise_name") or "" for it in items)
             reply = f"Перенёс тренировку ({names}) с {s_fmt} на {d_fmt}. В календаре {d_fmt} теперь отмечено фиолетовым!"
-
             append_session_memory(user_id, "user", message)
             append_session_memory(user_id, "assistant", reply)
             return {
-
                 "reply": reply,
                 "mode": "plan_moved",
                 "from_date": src_date,
@@ -763,22 +777,26 @@ def _handle_schedule_dialog(user_id: int, message: str, scheduled_plans: Optiona
                 "updated_weight_kg": None
             }
 
-    is_asking_plan = any(p in low for p in ("что у нас", "что запланировано", "что намечено", "какая тренировка на", "какой план на", "покажи план на"))
-    if is_asking_plan and dates:
-        q_date = dates[0]
+    is_asking_plan = any(p in low for p in (
+        "что у нас", "что запланировано", "что намечено", "какая тренировка",
+        "какой план", "покажи план", "что в плане", "покажи что в плане"
+    ))
+    if is_asking_plan:
+        today_iso = _now_msk().strftime("%Y-%m-%d")
+        q_date = dates[0] if dates else (today_iso if sched.get(today_iso) else next((k for k in sorted(sched.keys()) if k >= today_iso and sched.get(k)), today_iso))
         d_fmt = datetime.strptime(q_date, "%Y-%m-%d").strftime("%d.%m.%Y")
         items = sched.get(q_date) or []
         if items:
             lines = [
-                f"{idx + 1}. {it.get('name') or it.get('exercise_name')} — {it.get('sets', 3)}×{it.get('reps', 12)} ({it.get('weight', 0)} кг)"
+                f"{idx + 1}. **{it.get('name') or it.get('exercise_name')}** — {it.get('sets', 3)}×{it.get('reps', 12)} ({it.get('weight', 0)} кг)"
                 for idx, it in enumerate(items)
             ]
             reply = (
-                f"На {d_fmt} у нас намечена тренировка:\n" + "\n".join(lines) +
-                f"\nОставляем в силе, отменяем или переносим на другую дату?"
+                f"На **{d_fmt}** у нас в календаре запланирована тренировка:\n\n" + "\n".join(lines) +
+                f"\n\nОставляем в силе, загружаем в работу или переносим на другую дату?"
             )
         else:
-            reply = f"На {d_fmt} в календаре пока пусто, {first_name}. Составить и поставить тренировку на этот день?"
+            reply = f"На **{d_fmt}** в календаре пока пусто, {first_name}. Составить и поставить тренировку на этот день?"
         append_session_memory(user_id, "user", message)
         append_session_memory(user_id, "assistant", reply)
         return {
@@ -791,6 +809,7 @@ def _handle_schedule_dialog(user_id: int, message: str, scheduled_plans: Optiona
         }
 
     return None
+
 
 
 _NEGATION_MARKERS = (
@@ -822,6 +841,9 @@ _PLAN_TARGETS_RE = re.compile(
 def _has_explicit_record_intent(low_msg: str, user_id: int, check_prev: bool = True, has_active_screen_plan: bool = False) -> tuple[bool, bool]:
     if _is_negated_or_discussion(low_msg):
         return False, False
+    if any(q in low_msg for q in ("покажи", "какой план", "что в плане", "что запланировано", "посмотри")):
+        return False, False
+
 
     has_verb = bool(_SAVE_VERBS_RE.search(low_msg))
     has_plan_target = bool(_PLAN_TARGETS_RE.search(low_msg))
@@ -963,7 +985,8 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
     target_date = _extract_target_date(clean_msg)
 
     # 0. Управление расписанием в календаре (перенос / отмена / просмотр даты)
-    sched_res = _handle_schedule_dialog(user.id, clean_msg, scheduled_plans, first_name)
+    sched_res = _handle_schedule_dialog(user.id, clean_msg, scheduled_plans, first_name, db)
+
     if sched_res:
         return sched_res
 
