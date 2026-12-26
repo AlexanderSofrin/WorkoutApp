@@ -777,7 +777,11 @@ def _handle_schedule_dialog(user_id: int, message: str, scheduled_plans: Optiona
                 "updated_weight_kg": None
             }
 
-    is_asking_plan = any(p in low for p in (
+    is_planning_new = any(p in low for p in (
+        "давай попробуем", "давай запланируем", "составь тренировку", "составь план",
+        "сделаем на завтра", "хочу запланировать", "накидай план", "придумай тренировку"
+    ))
+    is_asking_plan = (not is_planning_new) and any(p in low for p in (
         "что у нас", "что запланировано", "что намечено", "какая тренировка",
         "какой план", "покажи план", "что в плане", "покажи что в плане"
     ))
@@ -809,6 +813,7 @@ def _handle_schedule_dialog(user_id: int, message: str, scheduled_plans: Optiona
         }
 
     return None
+
 
 
 
@@ -983,6 +988,12 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
     low_msg = clean_msg.lower()
     first_name = (user.full_name or "Атлет").split()[0]
     target_date = _extract_target_date(clean_msg)
+    if not target_date and _CHAT_WINDOWS.get(user.id):
+        last_bot_msg = next((m["content"] for m in reversed(_CHAT_WINDOWS[user.id]) if m.get("role") == "assistant"),
+                            "")
+        if "на завтра" in last_bot_msg.lower() and any(
+                w in low_msg for w in ("давай", "составь", "запланируй", "попробуем", "хочу", "ок", "да")):
+            target_date = (_now_msk() + timedelta(days=1)).strftime("%Y-%m-%d")
 
     # 0. Управление расписанием в календаре (перенос / отмена / просмотр даты)
     sched_res = _handle_schedule_dialog(user.id, clean_msg, scheduled_plans, first_name, db)
