@@ -2328,7 +2328,6 @@ function addExerciseToPlanFromCard(name, btnEl) {
 
 
 function renderUnifiedLibrary() {
-
     const container = document.getElementById("exerciseGifLibrary");
     const tabsBox = document.getElementById("gifCategoryTabs");
     if (!container) return;
@@ -2355,10 +2354,8 @@ function renderUnifiedLibrary() {
             return `<button type="button" class="chip-btn" style="font-size:11px; padding:4px 9px; ${active ? 'border-color:#38bdf8; color:#e0f2fe; background:rgba(56,189,248,0.22);' : 'opacity:0.88;'}" onclick="setEquipFilter('${eq.k}')">${eq.l}</button>`;
         }).join("");
 
-        const varBtn = `<button type="button" class="chip-btn" style="font-size:11px; padding:4px 9px; ${showAllVariations ? 'border-color:#fbbf24; color:#fef3c7; background:rgba(251,191,36,0.2);' : 'color:#94a3b8;'}" onclick="toggleLibVariations()">${showAllVariations ? '✓ Все 747 вариаций' : '+ Вариации (747)'}</button>`;
-
         tabsBox.innerHTML = `<div style="display:flex; flex-wrap:wrap; gap:6px; width:100%;">${groupHtml}</div>` +
-            `<div style="display:flex; flex-wrap:wrap; gap:5px; width:100%; margin-top:6px; padding-top:6px; border-top:1px solid #1e293b;">${equipHtml}${varBtn}</div>`;
+            `<div style="display:flex; flex-wrap:wrap; gap:5px; width:100%; margin-top:6px; padding-top:6px; border-top:1px solid #1e293b;">${equipHtml}</div>`;
     }
 
     const query = (document.getElementById("libSearchInput")?.value || document.getElementById("quickSearchInput")?.value || "").trim().toLowerCase();
@@ -2366,9 +2363,6 @@ function renderUnifiedLibrary() {
         const rawGroup = ex.muscle_group || ex.group || "";
         const nameStr = ex.name || "";
         const equip = ex.equipment || "Зал / Площадка";
-        if (!showAllVariations && !query && /\((в суперсете|с паузой в пиковой|с акцентом на негатив)/i.test(nameStr)) {
-            return false;
-        }
         const matchGroup = currentLibraryFilter === "ALL" || rawGroup === currentLibraryFilter;
         const matchEquip = _matchEquipCategory(ex, currentEquipFilter);
         const matchQuery = !query || nameStr.toLowerCase().includes(query) || equip.toLowerCase().includes(query);
@@ -2389,6 +2383,8 @@ function renderUnifiedLibrary() {
         const gRu = GROUP_RU_MAP[rawGroup] || rawGroup || "Общее";
         const equip = item.equipment || "Зал / Площадка";
         const tech = item.technique_tips || item.technique || "Контролируй технику и плавно опускай вес.";
+        const mistakes = item.common_mistakes || "";
+        const mediaUrl = (item.image_url || "").trim();
         const safeName = (item.name || "").replace(/'/g, "\\'");
         const kcal3 = _estimate3SetsKcal(gRu, item.name);
         const inPlanCount = workoutPlan.filter(p => p.name === item.name).length;
@@ -2397,11 +2393,22 @@ function renderUnifiedLibrary() {
         const btnColor = inPlanCount > 0 ? "#34d399" : "#7dd3fc";
         const btnText = inPlanCount > 0 ? `✓ В плане (${inPlanCount})` : "+ В план";
 
+        const thumbHtml = mediaUrl
+            ? `<div style="position:relative; width:54px; height:60px; flex-shrink:0; border-radius:10px; overflow:hidden; border:1px solid #38bdf8; background:#070b14;">
+                 <img src="${escapeHtml(mediaUrl)}" loading="lazy" alt="" style="width:100%; height:100%; object-fit:cover;">
+                 <span style="position:absolute; bottom:2px; right:2px; background:rgba(7,11,20,0.82); color:#00ff88; font-size:9px; font-weight:800; padding:1px 4px; border-radius:4px;">GIF</span>
+               </div>`
+            : _buildAnatomyBadgeSvg(gRu);
+
+        const bigMediaHtml = mediaUrl
+            ? `<div style="margin-bottom:8px; border-radius:10px; overflow:hidden; border:1px solid #1e293b; background:#070b14; text-align:center;">
+                 <img src="${escapeHtml(mediaUrl)}" loading="lazy" alt="${escapeHtml(item.name)}" style="max-width:100%; max-height:220px; object-fit:contain; display:block; margin:0 auto;">
+               </div>`
+            : "";
+
         return `<div style="background:#0b1120; border:1px solid #1e293b; border-radius:12px; padding:10px; transition:border-color 0.2s;">
             <div style="display:flex; align-items:center; gap:10px;">
-                <div onclick="document.getElementById('exTechBox_${idx}').classList.toggle('hidden')" style="cursor:pointer;">
-                    ${_buildAnatomyBadgeSvg(gRu)}
-                </div>
+                <div onclick="document.getElementById('exTechBox_${idx}').classList.toggle('hidden')" style="cursor:pointer;">${thumbHtml}</div>
                 <div onclick="document.getElementById('exTechBox_${idx}').classList.toggle('hidden')" style="flex:1; min-width:0; cursor:pointer;">
                     <div style="font-size:13.5px; font-weight:700; color:#f1f5f9; line-height:1.25; margin-bottom:5px;">${item.name}</div>
                     <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;">
@@ -2413,11 +2420,14 @@ function renderUnifiedLibrary() {
                 <button type="button" onclick="addExerciseToPlanFromCard('${safeName}', this)" style="flex-shrink:0; padding:8px 10px; border-radius:9px; border:1px solid ${btnBorder}; background:${btnBg}; color:${btnColor}; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap;">${btnText}</button>
             </div>
             <div id="exTechBox_${idx}" class="hidden" style="margin-top:9px; padding-top:8px; border-top:1px solid #1e293b; font-size:12px; color:#cbd5e1; line-height:1.45;">
-                <strong style="color:#38bdf8;">Техника выполнения:</strong> ${tech}
+                ${bigMediaHtml}
+                <div><strong style="color:#38bdf8;">Акцент и техника:</strong> ${tech}</div>
+                ${mistakes ? `<div style="margin-top:4px; color:#94a3b8;"><strong style="color:#fb7185;">Важно:</strong> ${mistakes}</div>` : ""}
             </div>
         </div>`;
     }).join("") + (filtered.length > 60 ? `<div style="text-align:center; padding:10px; color:#94a3b8; font-size:0.8em;">Показаны первые 60 из ${filtered.length}. Уточни фильтр сверху ↑</div>` : "");
 }
+
 const GROUP_RU_MAP = {
     "chest": "Грудь",
     "back": "Спина",
