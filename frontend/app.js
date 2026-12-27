@@ -2280,35 +2280,7 @@ function _buildAnatomyBadgeSvg(groupRu) {
     </svg>`;
 }
 
-let currentLibraryFilter = "ALL";
-let currentEquipFilter = "ALL";
-let showAllVariations = false;
-
-function setLibraryFilter(group) {
-    currentLibraryFilter = group;
-    renderUnifiedLibrary();
-}
-
-function setEquipFilter(eqKey) {
-    currentEquipFilter = eqKey;
-    renderUnifiedLibrary();
-}
-
-function toggleLibVariations() {
-    showAllVariations = !showAllVariations;
-    renderUnifiedLibrary();
-}
-
-function _matchEquipCategory(item, eqKey) {
-    if (eqKey === "ALL") return true;
-    const low = ((item.name || "") + " " + (item.equipment || "")).toLowerCase();
-    if (eqKey === "barbell") return low.includes("штанг") || low.includes("гриф") || low.includes("ez-");
-    if (eqKey === "dumbbell") return low.includes("гантел") || low.includes("гир");
-    if (eqKey === "machine") return low.includes("тренаж") || low.includes("блок") || low.includes("кроссовер") || low.includes("смит") || low.includes("хаммер") || low.includes("машин") || low.includes("гравитрон");
-    if (eqKey === "bodyweight") return low.includes("свой вес") || low.includes("турник") || low.includes("брусь") || low.includes("перекладин") || low.includes("пол") || low.includes("отжиман") || low.includes("планк") || low.includes("скручиван") || low.includes("подтягив");
-    if (eqKey === "band") return low.includes("резин") || low.includes("эспандер") || low.includes("жгут");
-    return true;
-}
+let currentLibraryFilter = "ALL
 
 function addExerciseToPlanFromCard(name, btnEl) {
     addToPlan(name);
@@ -2364,10 +2336,12 @@ function renderUnifiedLibrary() {
         const nameStr = ex.name || "";
         const equip = ex.equipment || "Зал / Площадка";
         const matchGroup = currentLibraryFilter === "ALL" || rawGroup === currentLibraryFilter;
+        const matchLoc = _matchLibLocation(ex, currentLibLocation);
         const matchEquip = _matchEquipCategory(ex, currentEquipFilter);
         const matchQuery = !query || nameStr.toLowerCase().includes(query) || equip.toLowerCase().includes(query);
-        return matchGroup && matchEquip && matchQuery;
+        return matchGroup && matchLoc && matchEquip && matchQuery;
     });
+
 
     if (filtered.length === 0) {
         container.innerHTML = `<div style="text-align:center; padding:20px; color:#64748b; font-size:0.88em;">Упражнения не найдены. Попробуй сбросить фильтр снаряда или изменить поиск.</div>`;
