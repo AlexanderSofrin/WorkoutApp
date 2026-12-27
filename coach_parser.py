@@ -2,10 +2,18 @@ from typing import Optional
 import re
 
 
+_WEIGHT_BLOCK_RE = re.compile(
+    r"\b(?:подход\w*|повтор\w*|раз\b|гантел\w*|штанг\w*|блин\w*|гир\w*|цел[ьиюе]\b|целев\w*|хочу\s+весить|хочу\s+набрать|хочу\s+похудеть)\b"
+)
+_TARGET_BLOCK_RE = re.compile(
+    r"\b(?:подход\w*|повтор\w*|гантел\w*|штанг\w*|блин\w*|гир\w*)\b"
+)
+
+
 def parse_weight_update(text: str) -> Optional[float]:
     """Распознаёт обновление веса в любой живой речи ('55.5', '55,500', '55 500', '67.300')."""
     low = text.lower().strip()
-    if any(w in low for w in ("подход", "повтор", "раз", "гантел", "штанг", "блин", "гир", "цел", "хочу весить", "хочу набрать", "хочу похудеть")):
+    if _WEIGHT_BLOCK_RE.search(low):
         return None
 
     has_weight_intent = bool(re.search(
@@ -15,8 +23,7 @@ def parse_weight_update(text: str) -> Optional[float]:
     if not has_weight_intent:
         return None
 
-    # Склеиваем голосовой пробел между килограммами и граммами: '55 500' -> '55.500', '67 3' -> '67.3'
-    normalized = re.sub(r"\b(\d{2,3})\s+(\d{1,3})\b", r"\1.\2", low)
+    normalized = re.sub(r"\b(\d{2,3})\s+(\d{1,3})\b(?!\s*(?:раз|повтор|подход|по))", r"\1.\2", low)
 
     nums = re.findall(r"\b(\d{2,3}(?:[.,]\d{1,3})?)\b", normalized)
     for raw_num in reversed(nums):
@@ -24,27 +31,27 @@ def parse_weight_update(text: str) -> Optional[float]:
         if 35.0 <= val <= 250.0:
             return val
     return None
+
 
 def parse_target_weight_update(text: str) -> Optional[float]:
     """Распознаёт изменение целевого веса ('поставь цель 72', 'целевой вес 71.5', 'хочу весить 71 500')."""
     low = text.lower().strip()
-    if any(w in low for w in ("подход", "повтор", "гантел", "штанг", "блин", "гир")):
+    if _TARGET_BLOCK_RE.search(low):
         return None
 
-    has_target_intent = bool(re.search(
-        r"\b(?:цел[ьиюе]\w*|хочу\s+весить|хочу\s+набрать\s+до|хочу\s+похудеть\s+до|ориентир\s+по\s+весу)\b",
+    m_target = re.search(
+        r"\b(?:цел[ьиюе]\b|целев\w*\s+вес\w*|хочу\s+весить|хочу\s+набрать\s+до|хочу\s+похудеть\s+до|ориентир\s+по\s+весу)\b[^0-9]{0,25}(\d{2,3}(?:[.,]\d{1,3}|\s+\d{1,3})?)",
         low
-    ))
-    if not has_target_intent:
+    )
+    if not m_target:
         return None
 
-    normalized = re.sub(r"\b(\d{2,3})\s+(\d{1,3})\b", r"\1.\2", low)
-    nums = re.findall(r"\b(\d{2,3}(?:[.,]\d{1,3})?)\b", normalized)
-    for raw_num in reversed(nums):
-        val = round(float(raw_num.replace(",", ".")), 2)
-        if 35.0 <= val <= 250.0:
-            return val
+    raw_num = re.sub(r"\s+", ".", m_target.group(1).strip()).replace(",", ".")
+    val = round(float(raw_num), 2)
+    if 35.0 <= val <= 250.0:
+        return val
     return None
+
 
 
 
@@ -213,13 +220,14 @@ def parse_workout_command(text: str) -> Optional[dict]:
         for s_str, r_str in multi_matches:
             entries.append({"sets": int(s_str), "reps": int(r_str), "weight": weight})
 
-    ord_matches = re.findall(
-        r"(?:^|[,.;]\s*|\bи\s+)([1-9])\s*(?:подход[ае]?\s*)?(?:на\s+|[-—:]\s*)?(\d{1,3})(?=\s*(?:[,.;]|и\s+\d|повтор|раз|$))",
-        normalized
-    )
-    if ord_matches:
-        for _, r_str in ord_matches:
-            entries.append({"sets": 1, "reps": int(r_str), "weight": weight})
+    if not entries:
+        ord_matches = re.findall(
+            r"(?:^|[,.;]\s*|\bи\s+|\s)([1-9])\s*(?:подход[ае]?\s*)?(?:на\s+|[-—:]\s*)?(\d{1,3})(?=\s*(?:\d{1,3}\b|[,.;]|и\s+\d|повтор|раз|$))",
+            normalized
+        )
+        if ord_matches:
+            for _, r_str in ord_matches:
+                entries.append({"sets": 1, "reps": int(r_str), "weight": weight})
 
     if not entries and ":" in normalized:
         after_colon = normalized.split(":", 1)[1]

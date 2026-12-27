@@ -261,11 +261,15 @@ def _fast_parse_live_copilot(user_id: int, message: str, db: Session, first_name
                 "target_date": target_date
             }
 
-    # 2. Серия подходов в реальном времени
-    ordinals = re.findall(
+
+    # 2. Серия подходов в реальном времени (только выполненное, не план на будущее)
+    is_future_speech = bool(re.search(r"\b(?:буду|будем|завтра|планирую|сделаю|потом|на\s+следующей)\b", low))
+    ordinals = [] if is_future_speech else re.findall(
         r"(?:перв\w+|втор\w+|трет\w+|четв[её]рт\w+|пят\w+|\d+-?[йм])\s*(?:подход)?\s*(?:в|на|по)?\s*(\d+)\s*(?:раз|повтор\w*|на\s*памп\w*)?",
         low
     )
+
+
     if len(ordinals) >= 2:
         active = _ACTIVE_EXERCISES.get(user_id, {})
         ex_name = active.get("name", "")
@@ -322,7 +326,10 @@ def _fast_parse_live_copilot(user_id: int, message: str, db: Session, first_name
         ex_raw = re.split(r"\d+\s*(?:подход|x|х|\*)|\d+(?:[.,]\d+)?\s*кг", tail)[0].strip(" .,-")
         if len(ex_raw) >= 3:
             ex_name = _match_catalog_exercise(ex_raw, db)
+            if not m_sr and not m_w and ex_name.lower() == ex_raw.lower():
+                return None
             buf = _PENDING_PLANS.setdefault(user_id, {"items": [], "target_date": target_date})
+
             if target_date:
                 buf["target_date"] = target_date
             buf["items"].append({
@@ -647,7 +654,10 @@ def _extract_all_dates(text: str) -> list:
                 found.append(d_s)
         except ValueError:
             pass
-    for m in re.finditer(r"\b(?:с|со|на|за|от)\s+(\d{1,2})(?:\s*-?\s*(?:е|ое|го|му))?\s*(?:числ[оаеу]?)?\b", low):
+    for m in re.finditer(
+            r"\b(?:с|со|на|за|от)\s+(\d{1,2})(?:\s*-?\s*(?:е|ое|го|му))?\s+числ[оаеу]+\b(?!\s*(?:повтор|раз|подход))",
+            low):
+
         day = int(m.group(1))
         try:
             d_s = datetime(now.year, now.month, day).strftime("%Y-%m-%d")
