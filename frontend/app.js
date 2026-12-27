@@ -2280,7 +2280,67 @@ function _buildAnatomyBadgeSvg(groupRu) {
     </svg>`;
 }
 
-let currentLibraryFilter = "ALL
+let currentLibraryFilter = "ALL";
+let currentEquipFilter = "ALL";
+let currentLibLocation = "ALL";
+let showAllVariations = false;
+
+function setLibraryFilter(group) {
+    currentLibraryFilter = group;
+    renderUnifiedLibrary();
+}
+
+function setEquipFilter(eqKey) {
+    currentEquipFilter = eqKey;
+    renderUnifiedLibrary();
+}
+
+function setLibLocation(locKey) {
+    currentLibLocation = locKey;
+    document.querySelectorAll("#libLocationTabs button").forEach(btn => {
+        const active = btn.dataset.loc === locKey;
+        btn.style.borderColor = active ? "#00ff88" : "";
+        btn.style.color = active ? "#00ff88" : "";
+        btn.style.background = active ? "rgba(0,255,136,0.16)" : "";
+    });
+    renderUnifiedLibrary();
+}
+
+function toggleLibVariations() {
+    showAllVariations = !showAllVariations;
+    renderUnifiedLibrary();
+}
+
+function _matchLibLocation(item, locKey) {
+    if (locKey === "ALL") return true;
+    const low = ((item.name || "") + " " + (item.equipment || "")).toLowerCase();
+    const isGymOnly = ["тренаж", "блок", "кроссовер", "смит", "хаммер", "гравитрон", "римском", "бабочка", "пек-дек", "скотта", "гакк", "т-гриф"].some(w => low.includes(w));
+    const isBarbell = low.includes("штанг") || low.includes("гриф");
+
+    if (locKey === "street") {
+        if (isGymOnly || isBarbell || low.includes("гантел") || low.includes("гир")) return false;
+        return ["турник", "перекладин", "брусь", "кольц", "лестниц", "площадк", "свой вес", "подтягив", "отжиман", "в висе", "планк", "выпад", "приседания у стены", "ступеньк"].some(w => low.includes(w));
+    }
+    if (locKey === "home") {
+        if (isGymOnly || isBarbell || low.includes("брусь") || low.includes("кольц")) return false;
+        return ["гантел", "гир", "резин", "коврик", "свой вес", "отжиман", "планк", "скручиван", "велосипед", "мёртвый жук", "ролик", "выпад", "гоблет", "ягодичный мост с гантель", "ступеньк", "у стены", "подтягив"].some(w => low.includes(w));
+    }
+    if (locKey === "gym") {
+        return isGymOnly || isBarbell || low.includes("гантел") || low.includes("скамь") || low.includes("тумб");
+    }
+    return true;
+}
+
+function _matchEquipCategory(item, eqKey) {
+    if (eqKey === "ALL") return true;
+    const low = ((item.name || "") + " " + (item.equipment || "")).toLowerCase();
+    if (eqKey === "barbell") return low.includes("штанг") || low.includes("гриф") || low.includes("ez-");
+    if (eqKey === "dumbbell") return low.includes("гантел") || low.includes("гир");
+    if (eqKey === "machine") return low.includes("тренаж") || low.includes("блок") || low.includes("кроссовер") || low.includes("смит") || low.includes("хаммер") || low.includes("машин") || low.includes("гравитрон");
+    if (eqKey === "bodyweight") return low.includes("свой вес") || low.includes("турник") || low.includes("брусь") || low.includes("перекладин") || low.includes("пол") || low.includes("отжиман") || low.includes("планк") || low.includes("скручиван") || low.includes("подтягив");
+    if (eqKey === "band") return low.includes("резин") || low.includes("эспандер") || low.includes("жгут");
+    return true;
+}
 
 function addExerciseToPlanFromCard(name, btnEl) {
     addToPlan(name);
