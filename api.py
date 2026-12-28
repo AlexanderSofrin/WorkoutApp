@@ -461,6 +461,15 @@ def replace_day_workouts(
     db.commit()
     return {"status": "updated", "date": workout_date, "count": len(payload.items)}
 
+BODYWEIGHT_EX_KEYWORDS = ("подтягиван", "брусь", "отжиман", "выход")
+
+def _effective_exercise_weight(exercise_name: str, extra_weight: float | None, user_weight_kg: float | None) -> float:
+    w = float(extra_weight or 0.0)
+    low = (exercise_name or "").lower()
+    if any(kw in low for kw in BODYWEIGHT_EX_KEYWORDS):
+        bw = float(user_weight_kg or 0.0)
+        return round(bw + w, 2)
+    return w
 
 # ==============================================================================================
 # УМНЫЙ ТРЕНЕР (ГЕНЕРАТОР РЕКОМЕНДАЦИЙ НА ОСНОВЕ ВОССТАНОВЛЕНИЯ И ЗАЩИТЫ СУСТАВОВ)
@@ -825,7 +834,7 @@ def get_nutrition_plan(
     # Считаем средний бонус от реальных тренировок за неделю (или плановый, если записей ещё нет)
     if recent_workouts:
         weekly_sets = sum(w.sets for w in recent_workouts)
-        weekly_tonnage = sum((w.sets * w.reps * (w.weight or 0)) for w in recent_workouts)
+        weekly_tonnage = sum((w.sets * w.reps * _effective_exercise_weight(w.exercise_name, w.weight, weight)) for w in recent_workouts)
         daily_workout_kcal = round((weekly_sets * 18 + weekly_tonnage * 0.04) / 7)
     else:
         daily_workout_kcal = round(bmr * min((current_user.workouts_per_week or 3) * 0.04, 0.25))
@@ -1009,7 +1018,7 @@ def get_psychological_support(
     )
 
     total_entries = len(workouts)
-    total_tonnage = round(sum((w.sets * w.reps * (w.weight or 0)) for w in workouts), 1)
+    total_tonnage = round(sum((w.sets * w.reps * _effective_exercise_weight(w.exercise_name, w.weight, current_user.weight_kg)) for w in workouts), 1)
     total_reps = sum((w.sets * w.reps) for w in workouts)
 
     days_since_last = None

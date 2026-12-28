@@ -1689,6 +1689,29 @@ function selectCalDay(dateStr) {
     renderCalDayDetails(dateStr);
 }
 
+function isBodyweightExerciseName(name) {
+    const low = String(name || "").toLowerCase();
+    return ["подтягив", "брусь", "отжиман", "выход"].some(k => low.includes(k));
+}
+
+function getEffectiveExerciseWeight(name, extraWeight) {
+    const wt = parseFloat(extraWeight) || 0;
+    if (isBodyweightExerciseName(name)) {
+        const bw = typeof _getLatestWeightValue === "function" ? _getLatestWeightValue() : (parseFloat(_wvProfile?.weight) || 0);
+        return Math.round((bw + wt) * 10) / 10;
+    }
+    return wt;
+}
+
+function formatExerciseWeightLabel(name, extraWeight) {
+    const wt = parseFloat(extraWeight) || 0;
+    if (isBodyweightExerciseName(name)) {
+        return wt > 0 ? `СВ + ${wt} кг` : `СВ`;
+    }
+    return `${wt} кг`;
+}
+
+
 function estimateWorkoutKcal(items) {
     if (!items || items.length === 0) return 0;
     let totalSets = 0;
@@ -1702,7 +1725,9 @@ function estimateWorkoutKcal(items) {
         const isBodyweight = low.includes("подтягив") || low.includes("брусь") || low.includes("отжиман");
         totalSets += s;
         totalReps += s * r;
-        weightedTonnage += (s * r * wt) * (isBodyweight ? 0.45 : 1.0);
+        const effWt = getEffectiveExerciseWeight(w.exercise_name, wt);
+        weightedTonnage += (s * r * effWt) * (isBodyweight ? 0.45 : 1.0);
+
     });
     const kcal = 45 + (weightedTonnage * 0.042) + (totalReps * 0.55) + (totalSets * 3.5);
     return Math.round(kcal);
@@ -2009,7 +2034,7 @@ function renderCalDayDetails(dateStr) {
                 planHtml +=
                     `<div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid #1e293b; font-size:12px;">` +
                     `<span style="color:#e2e8f0;"><strong>${idx + 1}. ${p.name}</strong></span>` +
-                    `<span style="color:#c084fc;">${p.sets || 3}×${p.reps || 12} • ${p.weight || 0} кг</span>` +
+                    `<span style="color:#c084fc;">${p.sets || 3}×${p.reps || 12} • ${formatExerciseWeightLabel(p.name, p.weight)} </span>` +
                     `</div>`;
             });
             box.innerHTML =
@@ -2037,13 +2062,15 @@ function renderCalDayDetails(dateStr) {
     let totalTon = 0;
     let rowsHtml = "";
     dayItems.forEach(w => {
-        const wt = w.weight || 0;
-        const ton = Math.round(w.sets * w.reps * wt * 10) / 10;
+        const effWt = getEffectiveExerciseWeight(w.exercise_name, w.weight);
+        const wtLabel = formatExerciseWeightLabel(w.exercise_name, w.weight);
+        const ton = Math.round(w.sets * w.reps * effWt * 10) / 10;
         totalTon += ton;
         rowsHtml +=
             `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:5px 0; border-bottom:1px solid #1e293b; font-size:12px;">` +
             `<span style="color:#e2e8f0; flex:1;"><strong>${w.exercise_name}</strong></span>` +
-            `<span style="color:#34d399;">${w.sets}×${w.reps} • ${wt} кг</span>` +
+            `<span style="color:#34d399;">${w.sets}×${w.reps} • ${wtLabel}</span>` +
+
             `<button onclick="deleteCalWorkout(${w.id})" title="Удалить запись" style="background:none; border:none; color:#fb7185; cursor:pointer; font-size:13px; padding:2px 4px;">✕</button>` +
             `</div>`;
     });
@@ -2124,16 +2151,18 @@ async function loadAnalytics() {
             } else {
                 recent.forEach(w => {
                     const dt = w.created_at ? new Date(w.created_at).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) : "—";
-                    const wt = w.weight || 0;
-                    const ton = Math.round(w.sets * w.reps * wt * 10) / 10;
+                    const effWt = getEffectiveExerciseWeight(w.exercise_name, w.weight);
+                    const wtLabel = formatExerciseWeightLabel(w.exercise_name, w.weight);
+                    const ton = Math.round(w.sets * w.reps * effWt * 10) / 10;
                     histBody.innerHTML +=
                         `<tr>` +
                         `<td style="color:#94a3b8;">${dt}</td>` +
                         `<td>${w.exercise_name}</td>` +
                         `<td>${w.sets} × ${w.reps}</td>` +
-                        `<td class="num-accent">${wt} кг</td>` +
+                        `<td class="num-accent">${wtLabel}</td>` +
                         `<td class="num-green">${ton} кг</td>` +
                         `</tr>`;
+
                 });
             }
         }
