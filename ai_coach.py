@@ -396,42 +396,49 @@ def _get_gigachat_token() -> str | None:
 
 
 def _call_gigachat_llm(messages: list[dict]) -> Optional[str]:
-    """Быстрый вызов GigaChat API с оптимальным балансом глубины и скорости (max_tokens=1500)."""
+    """Быстрый вызов GigaChat API с авто-перебором актуальных эндпоинтов 2026 года."""
     token = _get_gigachat_token()
     if not token:
         return None
 
-    model_name = os.getenv("GIGACHAT_MODEL", "GigaChat").strip()
-    chat_url = "".join(["https://", "api.giga.", "chat", "/v1/chat/completions"])
+    env_model = os.getenv("GIGACHAT_MODEL", "").strip()
+    models_to_try = [m for m in [env_model, "GigaChat", "GigaChat-2"] if m]
+    urls_to_try = [
+        "".join(["https://", "api.giga.", "chat", "/api/v1/chat/completions"]),
+        "".join(["https://", "api.giga.", "chat", "/v1/chat/completions"]),
+    ]
 
+    for chat_url in urls_to_try:
+        for model_name in models_to_try:
+            body = json.dumps({
+                "model": model_name,
+                "messages": messages,
+                "temperature": 0.4,
+                "max_tokens": 1500
+            }).encode("utf-8")
 
-    body = json.dumps({
-        "model": model_name,
-        "messages": messages,
-        "temperature": 0.4,
-        "max_tokens": 1500
-    }).encode("utf-8")
-
-    req = urllib.request.Request(
-        chat_url,
-        data=body,
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "Authorization": f"Bearer {token}"
-        },
-        method="POST"
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=15, context=_SSL_CTX) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            choices = data.get("choices") or []
-            if choices:
-                return choices[0].get("message", {}).get("content", "").strip()
-    except Exception as e:
-        print("GigaChat Chat error:", e)
-        return None
+            req = urllib.request.Request(
+                chat_url,
+                data=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "User-Agent": "WorkoutVault/2.2",
+                    "Authorization": f"Bearer {token}"
+                },
+                method="POST"
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=15, context=_SSL_CTX) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    choices = data.get("choices") or []
+                    if choices:
+                        return choices[0].get("message", {}).get("content", "").strip()
+            except Exception as e:
+                print(f"GigaChat Chat error ({chat_url} | {model_name}): {e}")
+                continue
     return None
+
 
 
 
