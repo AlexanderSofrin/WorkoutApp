@@ -402,7 +402,8 @@ def _call_gigachat_llm(messages: list[dict]) -> Optional[str]:
         return None
 
     model_name = os.getenv("GIGACHAT_MODEL", "GigaChat").strip()
-    chat_url = "".join(["https://", "gigachat.devices.", "sberbank.ru", "/api/v1/chat/completions"])
+    chat_url = "".join(["https://", "api.giga.", "chat", "/v1/chat/completions"])
+
 
     body = json.dumps({
         "model": model_name,
