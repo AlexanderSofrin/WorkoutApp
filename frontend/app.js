@@ -1694,22 +1694,46 @@ function isBodyweightExerciseName(name) {
     return ["подтягив", "брусь", "отжиман", "выход"].some(k => low.includes(k));
 }
 
+function isSquatBodyweightName(name) {
+    const low = String(name || "").toLowerCase();
+    const isSquat = ["присед", "выпад"].some(k => low.includes(k));
+    const hasIron = ["штанг", "гантел", "гир", "тренаж", "смит", "гакк", "гоблет"].some(k => low.includes(k));
+    return isSquat && !hasIron;
+}
+
+function hasResistanceBandName(name) {
+    const low = String(name || "").toLowerCase();
+    return ["резинк", "эспандер", "жгут"].some(k => low.includes(k));
+}
+
 function getEffectiveExerciseWeight(name, extraWeight) {
     const wt = parseFloat(extraWeight) || 0;
+    const bw = typeof _getLatestWeightValue === "function" ? _getLatestWeightValue() : (parseFloat(_wvProfile?.weight) || 0);
+    const bandBonus = hasResistanceBandName(name) ? 15 : 0;
     if (isBodyweightExerciseName(name)) {
-        const bw = typeof _getLatestWeightValue === "function" ? _getLatestWeightValue() : (parseFloat(_wvProfile?.weight) || 0);
-        return Math.round((bw + wt) * 10) / 10;
+        return Math.round((bw + wt + bandBonus) * 10) / 10;
     }
-    return wt;
+    if (isSquatBodyweightName(name)) {
+        return Math.round((bw * 0.75 + wt + bandBonus) * 10) / 10;
+    }
+    return Math.round((wt + bandBonus) * 10) / 10;
 }
 
 function formatExerciseWeightLabel(name, extraWeight) {
     const wt = parseFloat(extraWeight) || 0;
-    if (isBodyweightExerciseName(name)) {
-        return wt > 0 ? `СВ + ${wt} кг` : `СВ`;
+    const hasBand = hasResistanceBandName(name);
+    if (isBodyweightExerciseName(name) || isSquatBodyweightName(name)) {
+        const parts = ["СВ"];
+        if (hasBand) parts.push("резинка");
+        if (wt > 0) parts.push(`${wt} кг`);
+        return parts.join(" + ");
+    }
+    if (hasBand) {
+        return wt > 0 ? `резинка + ${wt} кг` : `резинка (~15 кг)`;
     }
     return `${wt} кг`;
 }
+
 
 
 function estimateWorkoutKcal(items) {
@@ -1722,7 +1746,7 @@ function estimateWorkoutKcal(items) {
         const r = w.reps || 1;
         const wt = w.weight || 0;
         const low = (w.exercise_name || "").toLowerCase();
-        const isBodyweight = low.includes("подтягив") || low.includes("брусь") || low.includes("отжиман");
+        const isBodyweight = isBodyweightExerciseName(w.exercise_name) || isSquatBodyweightName(w.exercise_name);
         totalSets += s;
         totalReps += s * r;
         const effWt = getEffectiveExerciseWeight(w.exercise_name, wt);

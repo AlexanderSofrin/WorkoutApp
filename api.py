@@ -462,14 +462,20 @@ def replace_day_workouts(
     return {"status": "updated", "date": workout_date, "count": len(payload.items)}
 
 BODYWEIGHT_EX_KEYWORDS = ("подтягиван", "брусь", "отжиман", "выход")
+SQUAT_BW_KEYWORDS = ("присед", "выпад")
+BAND_EX_KEYWORDS = ("резинк", "эспандер", "жгут")
 
 def _effective_exercise_weight(exercise_name: str, extra_weight: float | None, user_weight_kg: float | None) -> float:
     w = float(extra_weight or 0.0)
     low = (exercise_name or "").lower()
+    bw = float(user_weight_kg or 0.0)
+    band_bonus = 15.0 if any(kw in low for kw in BAND_EX_KEYWORDS) else 0.0
     if any(kw in low for kw in BODYWEIGHT_EX_KEYWORDS):
-        bw = float(user_weight_kg or 0.0)
-        return round(bw + w, 2)
-    return w
+        return round(bw + w + band_bonus, 2)
+    if any(kw in low for kw in SQUAT_BW_KEYWORDS) and not any(eq in low for eq in ("штанг", "гантел", "гир", "тренаж", "смит", "гакк", "гоблет")):
+        return round(bw * 0.75 + w + band_bonus, 2)
+    return round(w + band_bonus, 2)
+
 
 # ==============================================================================================
 # УМНЫЙ ТРЕНЕР (ГЕНЕРАТОР РЕКОМЕНДАЦИЙ НА ОСНОВЕ ВОССТАНОВЛЕНИЯ И ЗАЩИТЫ СУСТАВОВ)
