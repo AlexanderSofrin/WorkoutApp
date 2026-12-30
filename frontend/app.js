@@ -146,6 +146,7 @@ async function showDashboard() {
     const savedTab = localStorage.getItem("wv_active_tab") || "home";
     switchTab(savedTab);
     renderPlan();
+    if (typeof applyAppTranslations === "function") applyAppTranslations(localStorage.getItem("wv_lang") || "ru");
 
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
         const offlineName = _wvProfile.fullName || localStorage.getItem("wv_username") || "АТЛЕТ";
