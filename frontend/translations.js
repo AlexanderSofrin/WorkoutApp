@@ -12,22 +12,6 @@ const WV_TRANSLATIONS = {
         auth_btn_login: "Войти в систему",
         auth_btn_reg: "Создать аккаунт и перейти к анкете",
         auth_demo_btn: "🚀 Быстрый демо-вход (для проверки без регистрации)",
-        card_goal_label: "Главная цель",
-        card_burn_label: "Средний расход",
-        card_rhythm_label: "Ритм недели",
-        card_rhythm_sub: "Тренировок за 7 дней",
-        card_corridor_label: "Зелёный коридор",
-        sec_nutrition: "Энергия и Питание",
-        sec_quote: "Настрой наставника",
-        sec_coach: "ИИ-ТРЕНЕРСКАЯ",
-        sec_timer: "ТАЙМЕР ОТДЫХА",
-        sec_plan: "ПЛАН ТРЕНИРОВКИ",
-        sec_library: "БАЗА УПРАЖНЕНИЙ",
-        sec_quicklog: "ЗАПИСЬ ПОДХОДА",
-        sec_calendar: "Календарь тренировок",
-        sec_goal_path: "Путь к цели",
-        sec_records: "Ключевые движения",
-        sec_vault_stats: "Общий тоннаж и база",
         coach_placeholder: "Спроси тренера или надиктуй...",
         btn_save_plan: "ЗАПИСАТЬ ВСЮ ТРЕНИРОВКУ В БД",
         btn_save_set: "СОХРАНИТЬ ПОДХОД В БД",
@@ -47,22 +31,6 @@ const WV_TRANSLATIONS = {
         auth_btn_login: "Sign In",
         auth_btn_reg: "Create account & continue",
         auth_demo_btn: "🚀 Quick Demo Login (no registration required)",
-        card_goal_label: "Primary Goal",
-        card_burn_label: "Daily Burn",
-        card_rhythm_label: "Weekly Rhythm",
-        card_rhythm_sub: "Workouts in 7 days",
-        card_corridor_label: "Green Corridor",
-        sec_nutrition: "Energy & Nutrition",
-        sec_quote: "Daily Mindset",
-        sec_coach: "AI COACH ROOM",
-        sec_timer: "REST TIMER",
-        sec_plan: "WORKOUT PLAN",
-        sec_library: "EXERCISE VAULT",
-        sec_quicklog: "QUICK LOG",
-        sec_calendar: "Workout Calendar",
-        sec_goal_path: "Path to Goal",
-        sec_records: "Key Lifts",
-        sec_vault_stats: "Total Tonnage & Stats",
         coach_placeholder: "Ask your coach or dictate a set...",
         btn_save_plan: "SAVE ENTIRE WORKOUT TO DB",
         btn_save_set: "SAVE SET TO DB",
@@ -82,22 +50,6 @@ const WV_TRANSLATIONS = {
         auth_btn_login: "Anmelden",
         auth_btn_reg: "Konto erstellen & weiter",
         auth_demo_btn: "🚀 Schneller Demo-Zugang (ohne Registrierung)",
-        card_goal_label: "Hauptziel",
-        card_burn_label: "Tagesverbrauch",
-        card_rhythm_label: "Wochenrhythmus",
-        card_rhythm_sub: "Einheiten in 7 Tagen",
-        card_corridor_label: "Grüner Korridor",
-        sec_nutrition: "Energie & Ernährung",
-        sec_quote: "Tagesfokus",
-        sec_coach: "KI-COACH RAUM",
-        sec_timer: "PAUSENTIMER",
-        sec_plan: "TRAININGSPLAN",
-        sec_library: "ÜBUNGSDATENBANK",
-        sec_quicklog: "SCHNELL-LOG",
-        sec_calendar: "Trainingskalender",
-        sec_goal_path: "Weg zum Ziel",
-        sec_records: "Schlüsselübungen",
-        sec_vault_stats: "Gesamttonnage & Basis",
         coach_placeholder: "Coach fragen oder Satz diktieren...",
         btn_save_plan: "GESAMTES TRAINING SPEICHERN",
         btn_save_set: "SATZ IN DB SPEICHERN",
@@ -117,22 +69,6 @@ const WV_TRANSLATIONS = {
         auth_btn_login: "Entrar",
         auth_btn_reg: "Crear cuenta y seguir",
         auth_demo_btn: "🚀 Acceso Demo Rápido (sin registro)",
-        card_goal_label: "Objetivo Principal",
-        card_burn_label: "Gasto Diario",
-        card_rhythm_label: "Ritmo Semanal",
-        card_rhythm_sub: "Entrenos en 7 días",
-        card_corridor_label: "Corredor Verde",
-        sec_nutrition: "Energía y Nutrición",
-        sec_quote: "Mentalidad del Día",
-        sec_coach: "SALA ENTRENADOR IA",
-        sec_timer: "TEMPORIZADOR",
-        sec_plan: "PLAN DE ENTRENO",
-        sec_library: "BASE DE EJERCICIOS",
-        sec_quicklog: "REGISTRO RÁPIDO",
-        sec_calendar: "Calendario de Entrenos",
-        sec_goal_path: "Camino al Objetivo",
-        sec_records: "Movimientos Clave",
-        sec_vault_stats: "Tonelaje Total",
         coach_placeholder: "Pregunta al coach o dicta una serie...",
         btn_save_plan: "GUARDAR ENTRENO COMPLETO",
         btn_save_set: "GUARDAR SERIE EN BD",
@@ -141,9 +77,66 @@ const WV_TRANSLATIONS = {
     }
 };
 
+// Авто-словарь всех подписей интерфейса (RU -> EN / DE / ES)
+const WV_PHRASE_DICT = {
+    "Главная цель": { en: "Primary Goal", de: "Hauptziel", es: "Objetivo Principal" },
+    "Средний расход": { en: "Daily Burn", de: "Tagesverbrauch", es: "Gasto Diario" },
+    "Ритм недели": { en: "Weekly Rhythm", de: "Wochenrhythmus", es: "Ritmo Semanal" },
+    "Тренировок за 7 дней": { en: "Workouts in 7 days", de: "Einheiten in 7 Tagen", es: "Entrenos en 7 días" },
+    "Зелёный коридор": { en: "Green Corridor", de: "Grüner Korridor", es: "Corredor Verde" },
+    "Энергия и Питание": { en: "Energy & Nutrition", de: "Energie & Ernährung", es: "Energía y Nutrición" },
+    "Настрой наставника": { en: "Daily Mindset", de: "Tagesfokus", es: "Mentalidad del Día" },
+    "Цитата и настрой дня": { en: "Quote & Daily Mindset", de: "Zitat & Tagesfokus", es: "Cita y Mentalidad" },
+    "Плавный качественный набор массы": { en: "Lean Muscle Gain", de: "Qualitativer Muskelaufbau", es: "Ganancia Muscular Limpia" },
+    "Плавный набор массы": { en: "Lean Muscle Gain", de: "Qualitativer Muskelaufbau", es: "Ganancia Muscular Limpia" },
+    "Анкета и настройки Workout Vault": { en: "Workout Vault Profile & Settings", de: "Workout Vault Profil & Einstellungen", es: "Perfil y Ajustes Workout Vault" },
+    "Имя": { en: "First Name", de: "Vorname", es: "Nombre" },
+    "Фамилия": { en: "Last Name", de: "Nachname", es: "Apellido" },
+    "Текущий вес (кг)": { en: "Current Weight (kg)", de: "Aktuelles Gewicht (kg)", es: "Peso Actual (kg)" },
+    "Целевой вес (кг)": { en: "Target Weight (kg)", de: "Zielgewicht (kg)", es: "Peso Objetivo (kg)" },
+    "Возраст": { en: "Age", de: "Alter", es: "Edad" },
+    "Рост (см)": { en: "Height (cm)", de: "Größe (cm)", es: "Altura (cm)" },
+    "Уровень активности (работа и тренировки)": { en: "Activity Level (work & workouts)", de: "Aktivitätslevel (Arbeit & Training)", es: "Nivel de Actividad" },
+    "Язык интерфейса": { en: "Interface Language", de: "Sprache", es: "Idioma" },
+    "Аватар профиля": { en: "Profile Avatar", de: "Profilbild", es: "Avatar" },
+    "📷 Загрузить фото": { en: "📷 Upload Photo", de: "📷 Foto hochladen", es: "📷 Subir Foto" },
+    "ИИ-ТРЕНЕРСКАЯ": { en: "AI COACH ROOM", de: "KI-COACH RAUM", es: "SALA ENTRENADOR IA" },
+    "ТАЙМЕР ОТДЫХА": { en: "REST TIMER", de: "PAUSENTIMER", es: "TEMPORIZADOR" },
+    "ПЛАН ТРЕНИРОВКИ": { en: "WORKOUT PLAN", de: "TRAININGSPLAN", es: "PLAN DE ENTRENO" },
+    "БАЗА УПРАЖНЕНИЙ": { en: "EXERCISE VAULT", de: "ÜBUNGSDATENBANK", es: "BASE DE EJERCICIOS" },
+    "ЗАПИСЬ ПОДХОДА": { en: "QUICK LOG", de: "SCHNELL-LOG", es: "REGISTRO RÁPIDO" },
+    "Календарь тренировок": { en: "Workout Calendar", de: "Trainingskalender", es: "Calendario de Entrenos" },
+    "Путь к цели": { en: "Path to Goal", de: "Weg zum Ziel", es: "Camino al Objetivo" },
+    "Ключевые движения": { en: "Key Lifts", de: "Schlüsselübungen", es: "Movimientos Clave" },
+    "Общий тоннаж и база": { en: "Total Tonnage & Stats", de: "Gesamttonnage & Basis", es: "Tonelaje Total" }
+};
+
 function t(key) {
     const lang = localStorage.getItem("wv_lang") || "ru";
     return (WV_TRANSLATIONS[lang] && WV_TRANSLATIONS[lang][key]) || WV_TRANSLATIONS.ru[key] || key;
+}
+
+function _translateDomPhrases(code) {
+    const selectors = "label, h2, .stat-label, .stat-sub, .stat-val, button, span, div";
+    document.querySelectorAll(selectors).forEach(el => {
+        if (el.closest(".notranslate") || el.children.length > 0) return;
+        const currentText = (el.textContent || "").trim();
+        if (!currentText) return;
+
+        if (!el.dataset.wvOrigRu) {
+            if (WV_PHRASE_DICT[currentText]) {
+                el.dataset.wvOrigRu = currentText;
+            } else {
+                return;
+            }
+        }
+        const origRu = el.dataset.wvOrigRu;
+        if (code === "ru") {
+            el.textContent = origRu;
+        } else if (WV_PHRASE_DICT[origRu] && WV_PHRASE_DICT[origRu][code]) {
+            el.textContent = WV_PHRASE_DICT[origRu][code];
+        }
+    });
 }
 
 function applyAppTranslations(lang) {
@@ -157,22 +150,6 @@ function applyAppTranslations(lang) {
         tabLoginModeBtn: "auth_tab_login",
         tabRegisterModeBtn: "auth_tab_register",
         authDemoBtn: "auth_demo_btn",
-        cardGoalLabel: "card_goal_label",
-        cardBurnLabel: "card_burn_label",
-        cardRhythmLabel: "card_rhythm_label",
-        weeklyStreakSub: "card_rhythm_sub",
-        cardCorridorLabel: "card_corridor_label",
-        secNutritionTitle: "sec_nutrition",
-        protocolTitle: "sec_quote",
-        secCoachTitle: "sec_coach",
-        secTimerTitle: "sec_timer",
-        secPlanTitle: "sec_plan",
-        secLibraryTitle: "sec_library",
-        secQuickLogTitle: "sec_quicklog",
-        secCalendarTitle: "sec_calendar",
-        secGoalPathTitle: "sec_goal_path",
-        secRecordsTitle: "sec_records",
-        secVaultStatsTitle: "sec_vault_stats",
         btnSaveWholePlan: "btn_save_plan",
         btnSaveQuickSet: "btn_save_set",
         btnProfSave: "prof_save",
@@ -183,6 +160,8 @@ function applyAppTranslations(lang) {
         const el = document.getElementById(elId);
         if (el) el.textContent = t(key);
     });
+
+    _translateDomPhrases(code);
 
     const coachInp = document.getElementById("aiCoachInput");
     if (coachInp) coachInp.placeholder = t("coach_placeholder");
