@@ -1001,7 +1001,8 @@ def _extract_items_from_text(text: str) -> list[dict]:
 
 
 def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn=None,
-                         current_plan: Optional[list] = None, scheduled_plans: Optional[dict] = None) -> dict:
+                         current_plan: Optional[list] = None, scheduled_plans: Optional[dict] = None,
+                         language: str = "ru") -> dict:
     clean_msg = message.strip()
     low_msg = clean_msg.lower()
     first_name = (user.full_name or "Атлет").split()[0]
@@ -1119,7 +1120,16 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         f"ИТОГ ПРЕДЫДУЩЕЙ СЕССИИ: {compressed_note}\n" if compressed_note else ""
     )
 
+    lang_instructions = {
+        "ru": "ЯЗЫК ОТВЕТА: Отвечай строго на русском языке.",
+        "en": "RESPONSE LANGUAGE: Reply strictly in natural, friendly English (including the JSON 'reply' field and exercise titles in your message).",
+        "de": "ANTWORTSPRACHE: Antworte strikt auf natürlichem, freundlichem Deutsch (einschließlich des 'reply'-Feldes im JSON).",
+        "es": "IDIOMA DE RESPUESTA: Responde estrictamente en español natural y cercano (incluido el campo 'reply' del JSON)."
+    }
+    lang_directive = lang_instructions.get((language or "ru").lower(), lang_instructions["ru"])
+
     system_prompt = (
+        f"{lang_directive}\n"
         f"Ты — живой, тёплый и умный персональный фитнес-наставник атлета {first_name} в Workout Vault. "
         f"Общайся естественно, по-товарищески, без канцелярита и повторяющихся шаблонных фраз — как опытный тренер-напарник в зале.\n\n"
         f"ХАРАКТЕР И ЭМПАТИЯ:\n"

@@ -1108,6 +1108,7 @@ class ChatMessageRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     current_plan: Optional[list] = None
     scheduled_plans: Optional[dict] = None
+    language: str = "ru"
 
 
 class WorkoutCommitRequest(BaseModel):
@@ -1228,7 +1229,8 @@ db: Session = Depends(get_db)
         db,
         _detect_muscle_group,
         current_plan=req.current_plan,
-        scheduled_plans=req.scheduled_plans
+        scheduled_plans=req.scheduled_plans,
+        language=req.language
     )
 
     # Прямое сохранение выполненной тренировки в PostgreSQL по московскому времени (с защитой от дублей)
