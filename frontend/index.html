@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0f19">
     <link rel="manifest" href="manifest.json">
     <title>Workout Vault</title>
-    <link rel="stylesheet" href="style.css?v=114">
+    <link rel="stylesheet" href="style.css?v=115">
     <style>
         html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
         input, select, textarea, .wv-capsule input { font-size: 16px !important; }
@@ -104,7 +104,7 @@
     <main id="dashboardSection" class="hidden">
         <nav class="nav-bar">
             <button id="nav-home" class="nav-btn active" onclick="switchTab('home')">
-                <span class="nav-icon">🏠</span><span>Главная и Еда</span>
+                <span class="nav-icon">🏠</span><span id="navHomeText">Главная</span>
             </button>
             <button id="nav-workout" class="nav-btn" onclick="switchTab('workout')">
                 <span class="nav-icon">🏋️</span><span>Тренировка</span>
@@ -979,7 +979,7 @@
     </div>
 </div>
 
-<script src="app.js?v=114"></script>
+<script src="app.js?v=115"></script>
 
 
 
