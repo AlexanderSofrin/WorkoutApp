@@ -119,7 +119,7 @@ function t(key) {
 function _translateDomPhrases(code) {
     const selectors = "label, h2, .stat-label, .stat-sub, .stat-val, button, span, div";
     document.querySelectorAll(selectors).forEach(el => {
-        if (el.closest(".notranslate") || el.children.length > 0) return;
+        if (el.closest("#wvClubCardScene") || el.tagName === "H1" || el.children.length > 0) return;
         const currentText = (el.textContent || "").trim();
         if (!currentText) return;
 
