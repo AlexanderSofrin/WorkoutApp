@@ -1,4 +1,4 @@
-const CACHE_NAME = 'workout-vault-v117';
+const CACHE_NAME = 'workout-vault-v118';
 const APP_SHELL = [
     '/app/',
     '/app/index.html',

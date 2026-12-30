@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0f19">
     <link rel="manifest" href="manifest.json">
     <title>Workout Vault</title>
-    <link rel="stylesheet" href="style.css?v=117">
+    <link rel="stylesheet" href="style.css?v=118">
     <style>
         html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
         input, select, textarea, .wv-capsule input { font-size: 16px !important; }
@@ -183,7 +183,7 @@
                 <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;">
                     <div class="stat-box" onclick="openGoalModal()" style="border-color:#a855f7; cursor:pointer; position:relative;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-                            <div class="stat-label" style="margin:0;">Главная цель</div>
+                            <div id="cardGoalLabel" class="stat-label" style="margin:0;">Главная цель</div>
                             <span style="font-size:11px; color:#c084fc; background:rgba(168,85,247,0.16); padding:1px 6px; border-radius:6px;">⚙️</span>
                         </div>
                         <div id="mainGoalTitle" class="stat-val" style="color:#c084fc; font-size:15px; line-height:1.25; margin-top:4px;">Плавный набор массы</div>
@@ -192,7 +192,7 @@
 
                     <div class="stat-box" onclick="openKcalAutoModal()" style="border-color:#38bdf8; cursor:pointer; position:relative;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-                            <div class="stat-label" style="margin:0;">Средний расход</div>
+                            <div id="cardBurnLabel" class="stat-label" style="margin:0;">Средний расход</div>
                             <span style="font-size:11px; color:#38bdf8; background:rgba(56,189,248,0.16); padding:1px 6px; border-radius:6px;">⚡</span>
                         </div>
 
@@ -203,7 +203,7 @@
 
                     <div class="stat-box" onclick="openShiftPlannerModal()" style="border-color:#34d399; cursor:pointer; position:relative;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-                            <div class="stat-label" style="margin:0;">Ритм недели</div>
+                            <div id="cardRhythmLabel" class="stat-label" style="margin:0;">Ритм недели</div>
                             <span style="font-size:11px; color:#34d399; background:rgba(52,211,153,0.16); padding:1px 6px; border-radius:6px;">📅</span>
                         </div>
 
@@ -213,7 +213,7 @@
 
                     <div class="stat-box" onclick="openWeightModal()" style="background:linear-gradient(135deg, #171c36 0%, #0c1021 100%); border:1px solid rgba(168,85,247,0.5); box-shadow:0 4px 18px rgba(168,85,247,0.14); cursor:pointer; display:flex; flex-direction:column; justify-content:space-between;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                            <div class="stat-label" style="color:#c084fc; margin:0;">Зелёный коридор</div>
+                            <div id="cardCorridorLabel" class="stat-label" style="color:#c084fc; margin:0;">Зелёный коридор</div>
                             <span id="heroTrendArrowBox" style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:9px; background:rgba(52,211,153,0.18); border:1px solid rgba(52,211,153,0.55); color:#34d399; font-size:16px; font-weight:900; box-shadow:0 0 12px rgba(52,211,153,0.35);">↗</span>
                         </div>
                         <div id="heroCorridorRange" class="stat-val" style="color:#34d399; font-size:16px; margin-top:4px;">66.5 – 67.5 кг</div>
@@ -226,7 +226,7 @@
                 <div onclick="const b=document.getElementById('nutritionAccBody'), a=document.getElementById('nutritionAccArrow'); const open=b.style.display==='none'; b.style.display=open?'block':'none'; a.style.transform=open?'rotate(180deg)':'rotate(0deg)';"
                      style="padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <h2 style="font-size: 17px; color: #fbbf24; margin: 0;">Энергия и Питание</h2>
+                        <h2 id="secNutritionTitle" style="font-size: 17px; color: #fbbf24; margin: 0;">Энергия и Питание</h2>
                         <span id="goalLabel" class="badge" style="background:rgba(251,191,36,0.15); color:#fcd34d;"></span>
                     </div>
                     <span id="nutritionAccArrow" style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:9px; background:rgba(251,191,36,0.14); border:1px solid rgba(251,191,36,0.45); color:#fbbf24; font-size:12px; font-weight:900; transition:transform 0.2s;">▼</span>
@@ -336,7 +336,7 @@
                         <div style="position:absolute; bottom:0; right:0; width:14px; height:14px; border-bottom:2px solid #00ff88; border-right:2px solid #00ff88;"></div>
                         <div onclick="toggleCoachAccordion()" style="position:relative; z-index:2; flex:1; cursor:pointer; user-select:none;">
                             <div style="font-size:9.5px; font-weight:800; letter-spacing:1.8px; color:#c084fc; text-transform:uppercase; margin-bottom:2px;">НЕЙРО-НАСТАВНИК • AI COACH</div>
-                            <h2 style="font-size:18px; font-weight:900; letter-spacing:0.8px; color:#f8fafc; margin:0; text-transform:uppercase;">ИИ-ТРЕНЕРСКАЯ</h2>
+                            <h2 id="secCoachTitle" style="font-size:18px; font-weight:900; letter-spacing:0.8px; color:#f8fafc; margin:0; text-transform:uppercase;">ИИ-ТРЕНЕРСКАЯ</h2>
                         </div>
                         <div style="position:relative; z-index:2; display:flex; align-items:center; gap:8px;">
                             <button id="fullscreenCoachBtn" type="button" onclick="toggleCoachFullscreen()" style="width:34px; height:34px; padding:0; clip-path:polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%); background:rgba(168,85,247,0.2); border:1px solid rgba(168,85,247,0.55); color:#e9d5ff; display:inline-flex; align-items:center; justify-content:center; cursor:pointer;" title="Развернуть на весь экран">
@@ -367,7 +367,7 @@
                     <div style="position:absolute; bottom:0; right:0; width:14px; height:14px; border-bottom:2px solid #fb7185; border-right:2px solid #fb7185;"></div>
                     <div style="position:relative; z-index:1;">
                         <div style="font-size:9.5px; font-weight:800; letter-spacing:1.8px; color:#22d3ee; text-transform:uppercase; margin-bottom:2px;">ХРОНО-КОНТРОЛЬ • CHRONO</div>
-                        <h2 style="font-size:17px; font-weight:900; letter-spacing:0.8px; color:#f8fafc; margin:0; text-transform:uppercase;">ТАЙМЕР ОТДЫХА</h2>
+                        <h2 id="secTimerTitle" style="font-size:17px; font-weight:900; letter-spacing:0.8px; color:#f8fafc; margin:0; text-transform:uppercase;">ТАЙМЕР ОТДЫХА</h2>
                     </div>
                     <div style="position:relative; z-index:1; display:flex; align-items:center; gap:8px;">
                         <div id="coachMiniTimer" style="font-size:17px; font-weight:900; color:#22d3ee; background:#060c14; border:1px solid rgba(34,211,238,0.45); clip-path:polygon(8% 0%, 100% 0%, 100% 80%, 92% 100%, 0% 100%, 0% 20%); padding:5px 11px; letter-spacing:0.8px; font-variant-numeric:tabular-nums;">⏱ 00:00.00</div>
@@ -399,7 +399,7 @@
                     <div style="position:absolute; bottom:0; right:0; width:14px; height:14px; border-bottom:2px solid #38bdf8; border-right:2px solid #38bdf8;"></div>
                     <div style="position:relative; z-index:1;">
                         <div style="font-size:9.5px; font-weight:800; letter-spacing:1.8px; color:#00ff88; text-transform:uppercase; margin-bottom:2px;">БОЕВОЙ ЛИСТ • WORKOUT PLAN</div>
-                        <h2 style="font-size:18px; font-weight:900; letter-spacing:0.8px; color:#f8fafc; margin:0; text-transform:uppercase;">ПЛАН ТРЕНИРОВКИ</h2>
+                        <h2 id="secPlanTitle" style="font-size:18px; font-weight:900; letter-spacing:0.8px; color:#f8fafc; margin:0; text-transform:uppercase;">ПЛАН ТРЕНИРОВКИ</h2>
                     </div>
                     <span id="planAccArrow" style="position:relative; z-index:1; display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; clip-path:polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%); background:linear-gradient(135deg, rgba(0,255,136,0.25), rgba(56,189,248,0.16)); border:1px solid rgba(0,255,136,0.55); color:#f8fafc; font-size:13px; font-weight:900; transition:transform 0.22s;">▼</span>
                 </div>
@@ -414,7 +414,7 @@
                         <strong id="planTotalKcalVal" style="color:#00ff88;">~0 ккал</strong>
                     </div>
                     <div id="savePlanBtnBox" class="hidden" style="margin-top:12px;">
-                        <button onclick="saveWholePlan()" class="btn-primary btn-green" style="margin:0; font-weight:800; letter-spacing:0.5px;">ЗАПИСАТЬ ВСЮ ТРЕНИРОВКУ В БД</button>
+                        <button id="btnSaveWholePlan" onclick="saveWholePlan()" class="btn-primary btn-green" style="margin:0; font-weight:800; letter-spacing:0.5px;">ЗАПИСАТЬ ВСЮ ТРЕНИРОВКУ В БД</button>
                         <p id="planSaveStatus" class="hidden" style="color:#34d399; font-size:12px; text-align:center; margin-top:8px;"></p>
                     </div>
                 </div>
@@ -425,7 +425,7 @@
                     <div style="position:absolute; bottom:0; right:0; width:16px; height:16px; border-bottom:2px solid #c084fc; border-right:2px solid #c084fc;"></div>
                     <div style="position:relative; z-index:1;">
                         <div style="font-size:9.5px; font-weight:800; letter-spacing:1.8px; color:#a3e635; text-transform:uppercase; margin-bottom:2px;">АРСЕНАЛ ТЕХНИКИ • WORKOUT VAULT</div>
-                        <h2 style="font-size:18px; font-weight:900; letter-spacing:0.8px; color:#f8fafc; margin:0; text-transform:uppercase;">БАЗА УПРАЖНЕНИЙ</h2>
+                        <h2 id="secLibraryTitle" style="font-size:18px; font-weight:900; letter-spacing:0.8px; color:#f8fafc; margin:0; text-transform:uppercase;">БАЗА УПРАЖНЕНИЙ</h2>
                     </div>
                     <span id="unifiedLibArrow" style="position:relative; z-index:1; display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; clip-path:polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%); background:linear-gradient(135deg, rgba(168,85,247,0.28), rgba(163,230,53,0.18)); border:1px solid rgba(192,132,252,0.55); color:#f8fafc; font-size:13px; font-weight:900; transition:transform 0.22s;">▼</span>
                 </div>
@@ -450,7 +450,7 @@
                     <div style="position:absolute; bottom:0; right:0; width:14px; height:14px; border-bottom:2px solid #fbbf24; border-right:2px solid #fbbf24;"></div>
                     <div style="position:relative; z-index:1;">
                         <div style="font-size:9.5px; font-weight:800; letter-spacing:1.8px; color:#38bdf8; text-transform:uppercase; margin-bottom:2px;">РУЧНОЙ ВВОД • QUICK LOG</div>
-                        <h2 style="font-size:18px; font-weight:900; letter-spacing:0.8px; color:#f8fafc; margin:0; text-transform:uppercase;">ЗАПИСЬ ПОДХОДА</h2>
+                        <h2 id="secQuickLogTitle" style="font-size:18px; font-weight:900; letter-spacing:0.8px; color:#f8fafc; margin:0; text-transform:uppercase;">ЗАПИСЬ ПОДХОДА</h2>
                     </div>
                     <span id="quickLogAccArrow" style="position:relative; z-index:1; display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; clip-path:polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%); background:linear-gradient(135deg, rgba(56,189,248,0.28), rgba(251,191,36,0.16)); border:1px solid rgba(56,189,248,0.55); color:#f8fafc; font-size:13px; font-weight:900; transition:transform 0.22s;">▼</span>
                 </div>
@@ -462,7 +462,7 @@
                         <div><label>Повторы</label><input id="exReps" type="number" value="15"></div>
                         <div><label>Вес (кг)</label><input id="exWeight" type="number" step="0.5" placeholder="0"></div>
                     </div>
-                    <button onclick="saveWorkout()" class="btn-primary" style="background:linear-gradient(135deg, #0284c7, #38bdf8); color:#041019; font-weight:800;">СОХРАНИТЬ ПОДХОД В БД</button>
+                    <button id="btnSaveQuickSet" onclick="saveWorkout()" class="btn-primary" style="background:linear-gradient(135deg, #0284c7, #38bdf8); color:#041019; font-weight:800;">СОХРАНИТЬ ПОДХОД В БД</button>
                     <p id="saveStatus" class="hidden" style="color:#34d399; font-size:12px; text-align:center; margin-top:10px;"></p>
                 </div>
             </div>
@@ -998,7 +998,7 @@
 </div>
 
 <script src="translations.js?v=1"></script>
-<script src="app.js?v=117"></script>
+<script src="app.js?v=118"></script>
 
 
 
