@@ -63,7 +63,18 @@
     </header>
 
 
+
         <section id="loginSection" class="card login-box">
+        <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
+            <select id="loginLangSelect" onchange="changeAppLanguage(this.value)"
+                    style="width:auto; margin:0; background:#0f172a; border:1px solid #334155; color:#e2e8f0; border-radius:9px; padding:5px 9px; font-size:12px; cursor:pointer;">
+                <option value="ru">🇷🇺 Русский</option>
+                <option value="en">🇬🇧 English</option>
+                <option value="de">🇩🇪 Deutsch</option>
+                <option value="es">🇪🇸 Español</option>
+            </select>
+        </div>
+
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; background:#0f172a; padding:4px; border-radius:12px; border:1px solid #1e293b; margin-bottom:16px;">
             <button type="button" id="tabLoginModeBtn" onclick="setAuthMode('login')"
                     style="background:#1e293b; color:#f8fafc; border:1px solid rgba(168,85,247,0.5); border-radius:9px; padding:8px; font-size:13px; font-weight:700; cursor:pointer;">
@@ -91,7 +102,8 @@
         <button id="authSubmitBtn" onclick="submitAuthForm()" class="btn-primary" style="margin-top:6px;">Войти в систему</button>
 
         <div style="margin-top:12px; padding-top:12px; border-top:1px solid #1e293b; text-align:center;">
-            <button type="button" onclick="loginDemo()"
+            <button type="button" id="authDemoBtn" onclick="loginDemo()"
+
                     style="width:100%; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.4); color:#7dd3fc; border-radius:11px; padding:9px; font-size:12.5px; font-weight:700; cursor:pointer;">
                 🚀 Быстрый демо-вход (для проверки без регистрации)
             </button>
@@ -107,12 +119,14 @@
                 <span class="nav-icon">🏠</span><span id="navHomeText">Главная</span>
             </button>
             <button id="nav-workout" class="nav-btn" onclick="switchTab('workout')">
-                <span class="nav-icon">🏋️</span><span>Тренировка</span>
+                <span class="nav-icon">🏋️</span><span id="navWorkoutText">Тренировка</span>
             </button>
             <button id="nav-analytics" class="nav-btn" onclick="switchTab('analytics')">
-                <span class="nav-icon">📊</span><span>Аналитика</span>
+                <span class="nav-icon">📊</span><span id="navAnalyticsText">Аналитика</span>
             </button>
         </nav>
+
+
 
                 <!-- ВКЛАДКА 1: ГЛАВНАЯ И ПИТАНИЕ -->
         <section id="tab-home">
@@ -765,9 +779,12 @@
                 <div style="font-size:11px; color:#94a3b8; margin-bottom:4px;">Язык интерфейса</div>
                 <select id="profLangSelect" onchange="changeAppLanguage(this.value)"
                         style="width:100%; background:#080c15; border:1px solid #334155; color:#f8fafc; border-radius:8px; padding:6px; font-size:12px;">
-                    <option value="ru" selected>🇷🇺 Русский</option>
-                    <option value="en">🇬🇧 English (скоро)</option>
+                    <option value="ru">🇷🇺 Русский</option>
+                    <option value="en">🇬🇧 English</option>
+                    <option value="de">🇩🇪 Deutsch</option>
+                    <option value="es">🇪🇸 Español</option>
                 </select>
+
             </div>
             <div>
                 <div style="font-size:11px; color:#94a3b8; margin-bottom:4px;">Аватар профиля</div>
@@ -779,10 +796,11 @@
         </div>
 
         <div style="display:flex; gap:8px;">
-            <button type="button" onclick="saveProfileCenter()" class="btn-primary btn-green" style="margin:0; flex:1;">
+            <button type="button" id="btnProfSave" onclick="saveProfileCenter()" class="btn-primary btn-green" style="margin:0; flex:1;">
                 Сохранить анкету
             </button>
-            <button type="button" onclick="logout()"
+            <button type="button" id="btnProfLogout" onclick="logout()"
+
                     style="background:rgba(251,113,133,0.14); border:1px solid rgba(251,113,133,0.45); color:#fb7185; border-radius:12px; padding:0 14px; font-size:13px; font-weight:700; cursor:pointer;">
                 Выйти
             </button>
@@ -979,7 +997,9 @@
     </div>
 </div>
 
-<script src="app.js?v=115"></script>
+<script src="translations.js?v=1"></script>
+<script src="app.js?v=116"></script>
+
 
 
 

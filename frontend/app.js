@@ -56,9 +56,10 @@ function setAuthMode(mode) {
         rBtn.style.color = isReg ? "#00ff88" : "#94a3b8";
         rBtn.style.border = isReg ? "1px solid rgba(0,255,136,0.5)" : "none";
     }
-    document.getElementById("authTitle").textContent = isReg ? "Создание нового аккаунта" : "Вход в личный кабинет";
-    document.getElementById("authSubtitle").textContent = isReg ? "Зарегистрируйся за 5 секунд и заполни стартовую анкету" : "Авторизация в системе Workout Vault";
-    document.getElementById("authSubmitBtn").textContent = isReg ? "Создать аккаунт и перейти к анкете" : "Войти в систему";
+    document.getElementById("authTitle").textContent = isReg ? t("auth_title_reg") : t("auth_title_login");
+    document.getElementById("authSubtitle").textContent = isReg ? t("auth_sub_reg") : t("auth_sub_login");
+    document.getElementById("authSubmitBtn").textContent = isReg ? t("auth_btn_reg") : t("auth_btn_login");
+
     document.getElementById("registerInviteWrap")?.classList.toggle("hidden", !isReg);
     document.getElementById("loginError")?.classList.add("hidden");
 }
@@ -2689,7 +2690,11 @@ async function saveProfileCenter() {
 
 function changeAppLanguage(lang) {
     localStorage.setItem("wv_lang", lang);
+    if (typeof applyAppTranslations === "function") {
+        applyAppTranslations(lang);
+    }
 }
+
 
 function openGoalModal() {
     const m = document.getElementById("goalSelectorModal");
@@ -4050,6 +4055,9 @@ function _initClubCardAndDailyQuote() {
 
 
 function initV49Modules() {
+     if (typeof applyAppTranslations === "function") applyAppTranslations(localStorage.getItem("wv_lang") || "ru");
+
+
     _syncAvatarUI();
     _initClubCardAndDailyQuote();
     _syncGoalCardsUI();
