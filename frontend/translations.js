@@ -77,36 +77,85 @@ const WV_TRANSLATIONS = {
     }
 };
 
-// Авто-словарь всех подписей интерфейса (RU -> EN / DE / ES)
 const WV_PHRASE_DICT = {
+    "↻ Штрих-код": { en: "↻ Barcode", de: "↻ Barcode", es: "↻ Código" },
+    "↻ Назад": { en: "↻ Back", de: "↻ Zurück", es: "↻ Atrás" },
+    "Поднеси экран к сканеру турникета фитнес-клуба": {
+        en: "Hold screen up to the gym turnstile scanner",
+        de: "Bildschirm an den Studio-Scanner halten",
+        es: "Acerca la pantalla al escáner del gimnasio"
+    },
     "Главная цель": { en: "Primary Goal", de: "Hauptziel", es: "Objetivo Principal" },
     "Средний расход": { en: "Daily Burn", de: "Tagesverbrauch", es: "Gasto Diario" },
     "Ритм недели": { en: "Weekly Rhythm", de: "Wochenrhythmus", es: "Ritmo Semanal" },
     "Тренировок за 7 дней": { en: "Workouts in 7 days", de: "Einheiten in 7 Tagen", es: "Entrenos en 7 días" },
     "Зелёный коридор": { en: "Green Corridor", de: "Grüner Korridor", es: "Corredor Verde" },
-    "Энергия и Питание": { en: "Energy & Nutrition", de: "Energie & Ernährung", es: "Energía y Nutrición" },
-    "Настрой наставника": { en: "Daily Mindset", de: "Tagesfokus", es: "Mentalidad del Día" },
-    "Цитата и настрой дня": { en: "Quote & Daily Mindset", de: "Zitat & Tagesfokus", es: "Cita y Mentalidad" },
     "Плавный качественный набор массы": { en: "Lean Muscle Gain", de: "Qualitativer Muskelaufbau", es: "Ganancia Muscular Limpia" },
     "Плавный набор массы": { en: "Lean Muscle Gain", de: "Qualitativer Muskelaufbau", es: "Ganancia Muscular Limpia" },
+    "Уверенный набор массы": { en: "Steady Muscle Gain", de: "Solider Muskelaufbau", es: "Ganancia Muscular Constante" },
+    "Бережное похудение": { en: "Gentle Fat Loss", de: "Sanfte Fettverbrennung", es: "Pérdida de Grasa Suave" },
+    "Мягкая сушка": { en: "Mild Cut", de: "Milde Diät", es: "Definición Suave" },
+    "Удержание формы": { en: "Maintenance", de: "Formerhalt", es: "Mantenimiento" },
+
+    "Энергия и Питание": { en: "Energy & Nutrition", de: "Energie & Ernährung", es: "Energía y Nutrición" },
+    "Б / Ж / У (ориентир)": { en: "P / F / C (target)", de: "E / F / KH (Ziel)", es: "P / G / C (meta)" },
+    "Вода / Соль": { en: "Water / Salt", de: "Wasser / Salz", es: "Agua / Sal" },
+    "Меню (готовый вес)": { en: "Daily Menu (cooked weight)", de: "Menü (fertiges Gewicht)", es: "Menú (peso cocido)" },
+    "Вариант 1": { en: "Option 1", de: "Variante 1", es: "Opción 1" },
+    "Вариант 2": { en: "Option 2", de: "Variante 2", es: "Opción 2" },
+    "Завтрак": { en: "Breakfast", de: "Frühstück", es: "Desayuno" },
+    "Обед": { en: "Lunch", de: "Mittagessen", es: "Almuerzo" },
+    "Полдник": { en: "Snack", de: "Snack", es: "Merienda" },
+    "Ужин": { en: "Dinner", de: "Abendessen", es: "Cena" },
+    "На ночь (сон и ЦНС)": { en: "Before Bed (Sleep & CNS)", de: "Vor dem Schlaf (ZNS)", es: "Antes de Dormir (SNC)" },
+    "График 2/2: в рабочие смены делай упор на сложные углеводы в дневной приём пищи, а вечерний приём после смены оставляй лёгким (белок + овощи) для глубокого сна.": {
+        en: "2/2 Shift Schedule: focus on complex carbs during your daytime shift meal, and keep your post-shift evening meal light (protein + veggies) for deep sleep.",
+        de: "2/2 Schichtplan: Setze tagsüber auf komplexe Kohlenhydrate und halte die Abendmahlzeit nach der Schicht leicht (Protein + Gemüse) für tiefen Schlaf.",
+        es: "Turno 2/2: prioriza carbohidratos complejos en la comida diurna y mantén la cena ligera (proteína + verduras) para un sueño profundo."
+    },
+
+    "Цитата и настрой дня": { en: "Quote & Daily Mindset", de: "Zitat & Tagesfokus", es: "Cita y Mentalidad" },
+    "Настрой наставника": { en: "Daily Mindset", de: "Tagesfokus", es: "Mentalidad del Día" },
+    "Микрошаг дня": { en: "Micro-step of the day", de: "Tagesschritt", es: "Micro-paso del día" },
+    "Тактическая разгрузка и свежий старт": { en: "Tactical Deload & Fresh Start", de: "Taktische Entlastung & Neustart", es: "Descarga Táctica y Nuevo Inicio" },
+    "Созидательный ритм и гармония": { en: "Steady Rhythm & Harmony", de: "Gleichmäßiger Rhythmus", es: "Ritmo Constante y Armonía" },
+    "Фокус дня: дисциплина без суеты, контроль техники и плавный рост твоей формы.": {
+        en: "Focus of the day: calm discipline, clean technique, and steady progress.",
+        de: "Tagesfokus: ruhige Disziplin, saubere Technik und stetiger Fortschritt.",
+        es: "Enfoque del día: disciplina tranquila, técnica limpia y progreso constante."
+    },
     "Анкета и настройки Workout Vault": { en: "Workout Vault Profile & Settings", de: "Workout Vault Profil & Einstellungen", es: "Perfil y Ajustes Workout Vault" },
     "Имя": { en: "First Name", de: "Vorname", es: "Nombre" },
     "Фамилия": { en: "Last Name", de: "Nachname", es: "Apellido" },
+    "Необязательно": { en: "Optional", de: "Optional", es: "Opcional" },
+    "Показывать фамилию на клубной карте": { en: "Show last name on Club Pass", de: "Nachname auf Club Pass zeigen", es: "Mostrar apellido en Club Pass" },
     "Текущий вес (кг)": { en: "Current Weight (kg)", de: "Aktuelles Gewicht (kg)", es: "Peso Actual (kg)" },
     "Целевой вес (кг)": { en: "Target Weight (kg)", de: "Zielgewicht (kg)", es: "Peso Objetivo (kg)" },
     "Возраст": { en: "Age", de: "Alter", es: "Edad" },
     "Рост (см)": { en: "Height (cm)", de: "Größe (cm)", es: "Altura (cm)" },
     "Уровень активности (работа и тренировки)": { en: "Activity Level (work & workouts)", de: "Aktivitätslevel (Arbeit & Training)", es: "Nivel de Actividad" },
+    "Лёгкая активность (сидячая работа, 1–2 трен.)": { en: "Light activity (desk job, 1–2 workouts)", de: "Leichte Aktivität (Bürojob, 1–2 Einheiten)", es: "Actividad ligera (oficina, 1–2 entrenos)" },
+    "Средняя активность (50/50 + 3–4 тренировки)": { en: "Moderate activity (50/50 + 3–4 workouts)", de: "Mittlere Aktivität (50/50 + 3–4 Einheiten)", es: "Actividad moderada (50/50 + 3–4 entrenos)" },
+    "Высокая активность (работа на ногах + 4–5 трен.)": { en: "High activity (on feet + 4–5 workouts)", de: "Hohe Aktivität (stehend + 4–5 Einheiten)", es: "Actividad alta (de pie + 4–5 entrenos)" },
+    "Спорт-режим / Хардгейнер (4000–6000 ккал)": { en: "Athlete / Hardgainer (4000–6000 kcal)", de: "Sport-Modus / Hardgainer (4000–6000 kcal)", es: "Modo Atleta / Hardgainer (4000–6000 kcal)" },
     "Язык интерфейса": { en: "Interface Language", de: "Sprache", es: "Idioma" },
     "Аватар профиля": { en: "Profile Avatar", de: "Profilbild", es: "Avatar" },
     "📷 Загрузить фото": { en: "📷 Upload Photo", de: "📷 Foto hochladen", es: "📷 Subir Foto" },
+
     "ИИ-ТРЕНЕРСКАЯ": { en: "AI COACH ROOM", de: "KI-COACH RAUM", es: "SALA ENTRENADOR IA" },
     "ТАЙМЕР ОТДЫХА": { en: "REST TIMER", de: "PAUSENTIMER", es: "TEMPORIZADOR" },
     "ПЛАН ТРЕНИРОВКИ": { en: "WORKOUT PLAN", de: "TRAININGSPLAN", es: "PLAN DE ENTRENO" },
     "БАЗА УПРАЖНЕНИЙ": { en: "EXERCISE VAULT", de: "ÜBUNGSDATENBANK", es: "BASE DE EJERCICIOS" },
     "ЗАПИСЬ ПОДХОДА": { en: "QUICK LOG", de: "SCHNELL-LOG", es: "REGISTRO RÁPIDO" },
+    "Очистить план": { en: "Clear plan", de: "Plan leeren", es: "Limpiar plan" },
+    "Прогноз расхода за тренировку:": { en: "Estimated workout burn:", de: "Geschätzter Verbrauch:", es: "Gasto estimado del entreno:" },
+    "Упражнение": { en: "Exercise", de: "Übung", es: "Ejercicio" },
+    "Подходы": { en: "Sets", de: "Sätze", es: "Series" },
+    "Повторы": { en: "Reps", de: "Wdh.", es: "Reps" },
+    "Вес (кг)": { en: "Weight (kg)", de: "Gewicht (kg)", es: "Peso (kg)" },
     "Календарь тренировок": { en: "Workout Calendar", de: "Trainingskalender", es: "Calendario de Entrenos" },
     "Путь к цели": { en: "Path to Goal", de: "Weg zum Ziel", es: "Camino al Objetivo" },
+    "Терминал веса ↗": { en: "Weight Terminal ↗", de: "Gewichts-Terminal ↗", es: "Terminal de Peso ↗" },
     "Ключевые движения": { en: "Key Lifts", de: "Schlüsselübungen", es: "Movimientos Clave" },
     "Общий тоннаж и база": { en: "Total Tonnage & Stats", de: "Gesamttonnage & Basis", es: "Tonelaje Total" }
 };
@@ -116,15 +165,37 @@ function t(key) {
     return (WV_TRANSLATIONS[lang] && WV_TRANSLATIONS[lang][key]) || WV_TRANSLATIONS.ru[key] || key;
 }
 
+function _translateDynamicPattern(rawText, code) {
+    if (code === "ru") return rawText;
+    const tMap = {
+        en: { goal: "Goal", day: "day", rate: "Rate", wk: "wk", now: "Now", shift: "Shift", rest: "Rest", kcal: "kcal", kg: "kg", ml: "ml", salt: "Salt" },
+        de: { goal: "Ziel", day: "Tag", rate: "Tempo", wk: "Wo.", now: "Aktuell", shift: "Schicht", rest: "Frei", kcal: "kcal", kg: "kg", ml: "ml", salt: "Salz" },
+        es: { goal: "Meta", day: "día", rate: "Ritmo", wk: "sem", now: "Ahora", shift: "Turno", rest: "Descanso", kcal: "kcal", kg: "kg", ml: "ml", salt: "Sal" }
+    }[code];
+    if (!tMap) return null;
+
+    let res = rawText;
+    res = res.replace(/^Цель:\s*([\d.,]+)\s*ккал\/день$/i, `${tMap.goal}: $1 ${tMap.kcal}/${tMap.day}`);
+    res = res.replace(/^Цель:\s*([\d.,]+)\s*кг$/i, `${tMap.goal}: $1 ${tMap.kg}`);
+    res = res.replace(/^Темп:\s*([+-]?[\d.,]+)\s*кг\/нед$/i, `${tMap.rate}: $1 ${tMap.kg}/${tMap.wk}`);
+    res = res.replace(/^Сейчас:\s*([\d.,]+)\s*кг$/i, `${tMap.now}: $1 ${tMap.kg}`);
+    res = res.replace(/^Смена:\s*(\d+)\s*•\s*Отдых:\s*(\d+)$/i, `${tMap.shift}: $1 • ${tMap.rest}: $2`);
+    res = res.replace(/^Соль:\s*(~?[\d.,]+)\s*г\/день$/i, `${tMap.salt}: $1 g/${tMap.day}`);
+    res = res.replace(/^([~]?\d+)\s*ккал$/i, `$1 ${tMap.kcal}`);
+    res = res.replace(/^([\d.,]+\s*[–-]\s*[\d.,]+)\s*кг$/i, `$1 ${tMap.kg}`);
+    res = res.replace(/^(\d+)\s*мл$/i, `$1 ${tMap.ml}`);
+    return res !== rawText ? res : null;
+}
+
 function _translateDomPhrases(code) {
-    const selectors = "label, h2, .stat-label, .stat-sub, .stat-val, button, span, div";
+    const selectors = "label, h2, .stat-label, .stat-sub, .stat-val, button, span, div, p, option";
     document.querySelectorAll(selectors).forEach(el => {
-        if (el.closest("#wvClubCardScene") || el.tagName === "H1" || el.children.length > 0) return;
+        if (el.tagName === "H1" || el.children.length > 0) return;
         const currentText = (el.textContent || "").trim();
         if (!currentText) return;
 
         if (!el.dataset.wvOrigRu) {
-            if (WV_PHRASE_DICT[currentText]) {
+            if (WV_PHRASE_DICT[currentText] || _translateDynamicPattern(currentText, "en")) {
                 el.dataset.wvOrigRu = currentText;
             } else {
                 return;
@@ -135,6 +206,20 @@ function _translateDomPhrases(code) {
             el.textContent = origRu;
         } else if (WV_PHRASE_DICT[origRu] && WV_PHRASE_DICT[origRu][code]) {
             el.textContent = WV_PHRASE_DICT[origRu][code];
+        } else {
+            const dyn = _translateDynamicPattern(origRu, code);
+            if (dyn) el.textContent = dyn;
+        }
+    });
+
+    document.querySelectorAll("input[placeholder]").forEach(inp => {
+        const ph = (inp.getAttribute("placeholder") || "").trim();
+        if (!inp.dataset.wvOrigPh && WV_PHRASE_DICT[ph]) {
+            inp.dataset.wvOrigPh = ph;
+        }
+        const origPh = inp.dataset.wvOrigPh;
+        if (origPh) {
+            inp.setAttribute("placeholder", code === "ru" ? origPh : (WV_PHRASE_DICT[origPh]?.[code] || origPh));
         }
     });
 }
