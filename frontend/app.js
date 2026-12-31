@@ -4388,4 +4388,28 @@ localStorage.setItem = function(key, val) {
 };
 
 window.addEventListener("load", () => { setTimeout(syncScheduledPlansFromServer, 600); });
+// Авто-перевод динамических блоков (меню, карточки цели, наставник и цитаты)
+const _origSyncGoalCardsUI_i18n = _syncGoalCardsUI;
+_syncGoalCardsUI = function() {
+    _origSyncGoalCardsUI_i18n();
+    if (typeof applyAppTranslations === "function") {
+        applyAppTranslations(localStorage.getItem("wv_lang") || "ru");
+    }
+};
+
+const _origRenderSampleMenu_i18n = renderSampleMenu;
+renderSampleMenu = function() {
+    _origRenderSampleMenu_i18n();
+    if (typeof applyAppTranslations === "function") {
+        applyAppTranslations(localStorage.getItem("wv_lang") || "ru");
+    }
+};
+
+const _origLoadSupport_i18n = loadSupport;
+loadSupport = async function() {
+    await _origLoadSupport_i18n();
+    if (typeof applyAppTranslations === "function") {
+        applyAppTranslations(localStorage.getItem("wv_lang") || "ru");
+    }
+};
 

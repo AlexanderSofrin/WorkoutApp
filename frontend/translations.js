@@ -184,6 +184,108 @@ function _translateDynamicPattern(rawText, code) {
     res = res.replace(/^([~]?\d+)\s*ккал$/i, `$1 ${tMap.kcal}`);
     res = res.replace(/^([\d.,]+\s*[–-]\s*[\d.,]+)\s*кг$/i, `$1 ${tMap.kg}`);
     res = res.replace(/^(\d+)\s*мл$/i, `$1 ${tMap.ml}`);
+
+    // Перевод блюд меню и динамических советов
+    const subDict = {
+        en: [
+            [/Овсянка на воде/g, "Oatmeal on water"],
+            [/Овсянка/g, "Oatmeal"],
+            [/Гречка или рисовая каша на воде/g, "Buckwheat or rice porridge on water"],
+            [/Бурый или белый рис/g, "Brown or white rice"],
+            [/Рис или гречка/g, "Rice or buckwheat"],
+            [/гречка\/рис/g, "buckwheat/rice"],
+            [/Макароны твёрдых сортов/g, "Durum wheat pasta"],
+            [/Омлет из (\d+) целых яиц/g, "Omelet of $1 whole eggs"],
+            [/(\d+) варёных яйца/g, "$1 boiled eggs"],
+            [/(\d+) целых яйца/g, "$1 whole eggs"],
+            [/куриная грудка/g, "chicken breast"],
+            [/филе индейки/g, "turkey fillet"],
+            [/Нежирная говядина или рыба/g, "Lean beef or fish"],
+            [/Запечённая рыба или нежирная говядина/g, "Baked fish or lean beef"],
+            [/Запечённая белая рыба или индейка/g, "Baked white fish or turkey"],
+            [/Куриное филе или красная рыба/g, "Chicken fillet or salmon"],
+            [/Куриное филе или рыба/g, "Chicken fillet or fish"],
+            [/Творог/g, "Cottage cheese"],
+            [/Греческий йогурт/g, "Greek yogurt"],
+            [/Казеиновый протеин/g, "Casein protein"],
+            [/сывороточный протеин/g, "whey protein"],
+            [/Сывороточный протеин или кефир/g, "Whey protein or kefir"],
+            [/на воде/g, "with water"],
+            [/свежий салат/g, "fresh salad"],
+            [/тушёные овощи/g, "steamed vegetables"],
+            [/овощи/g, "vegetables"],
+            [/банан и орехи/g, "banana and nuts"],
+            [/с мёдом\/ягодами \+ банан/g, "with honey/berries + banana"],
+            [/ягоды/g, "berries"],
+            [/сухой крупы/g, "dry grain"],
+            [/сухой/g, "dry"],
+            [/сухого/g, "dry"],
+            [/сухих/g, "dry"],
+            [/готовой/g, "cooked"],
+            [/готового/g, "cooked"],
+            [/готовых/g, "cooked"],
+            [/медленный белок для защиты мышц и спокойного сна/g, "slow-digesting protein for muscle protection and deep sleep"],
+            [/медленный белок для ночного анаболизма и сна/g, "slow-digesting protein for overnight recovery and sleep"],
+            [/(\d+)\s*г\b/g, "$1 g"],
+            [/(\d+)\s*мл\b/g, "$1 ml"]
+        ],
+        de: [
+            [/Овсянка/g, "Haferflocken"],
+            [/Рис или гречка/g, "Reis oder Buchweizen"],
+            [/куриная грудка/g, "Hähnchenbrust"],
+            [/Творог/g, "Quark"],
+            [/Нежирная говядина или рыба/g, "Mageres Rindfleisch oder Fisch"],
+            [/свежий салат/g, "frischer Salat"],
+            [/овощи/g, "Gemüse"],
+            [/Казеиновый протеин/g, "Casein-Protein"],
+            [/на воде/g, "mit Wasser"],
+            [/медленный белок для защиты мышц и спокойного сна/g, "langsames Protein für Muskelschutz und tiefen Schlaf"],
+            [/сухой/g, "trocken"],
+            [/готовой/g, "gekocht"],
+            [/(\d+)\s*г\b/g, "$1 g"]
+        ],
+        es: [
+            [/Овсянка/g, "Avena"],
+            [/Рис или гречка/g, "Arroz o trigo sarraceno"],
+            [/куриная грудка/g, "pechuga de pollo"],
+            [/Творог/g, "Requesón"],
+            [/Нежирная говядина или рыба/g, "Ternera magra o pescado"],
+            [/свежий салат/g, "ensalada fresca"],
+            [/овощи/g, "verduras"],
+            [/Казеиновый протеин/g, "Proteína caseína"],
+            [/на воде/g, "con agua"],
+            [/медленный белок для защиты мышц и спокойного сна/g, "proteína lenta para proteger el músculo y dormir bien"],
+            [/сухой/g, "en seco"],
+            [/готовой/g, "cocido"],
+            [/(\d+)\s*г\b/g, "$1 g"]
+        ]
+    }[code];
+
+    if (subDict) {
+        subDict.forEach(([rx, rep]) => {
+            res = res.replace(rx, rep);
+        });
+    }
+
+    // Перевод динамических сообщений наставника и цитат
+    if (/пауза в \d+ дн\./i.test(res)) {
+        const mDays = res.match(/пауза в (\d+) дн\./i);
+        const dNum = mDays ? mDays[1] : "2";
+        if (code === "en") res = `A ${dNum}-day pause is not a setback, but a smart deload for your joints and CNS. Zero guilt — let's start a fresh cycle right in the Green Corridor.`;
+        if (code === "de") res = `Eine Pause von ${dNum} Tagen ist kein Rückschritt, sondern eine kluge Entlastung für Gelenke und ZNS. Kein schlechtes Gewissen — starten wir frisch im Grünen Korridor.`;
+        if (code === "es") res = `Una pausa de ${dNum} días no es un retroceso, sino una descarga inteligente para articulaciones y SNC. Cero culpa — volvamos al Corredor Verde.`;
+    }
+    if (/Начни сегодня с 60–70%/i.test(res)) {
+        if (code === "en") res = "Start today with 60–70% of your usual volume so your muscles warm up smoothly.";
+        if (code === "de") res = "Starte heute mit 60–70 % deines gewohnten Volumens, damit die Muskeln sanft reinkommen.";
+        if (code === "es") res = "Empieza hoy con el 60–70% de tu volumen habitual para activar los músculos suavemente.";
+    }
+    if (/Тело достигает всего, во что верит разум/i.test(res)) {
+        if (code === "en") res = "“The body achieves what the mind believes.” — Napoleon Hill";
+        if (code === "de") res = "„Der Körper erreicht alles, woran der Geist glaubt.“ — Napoleon Hill";
+        if (code === "es") res = "«El cuerpo logra lo que la mente cree». — Napoleon Hill";
+    }
+
     return res !== rawText ? res : null;
 }
 
