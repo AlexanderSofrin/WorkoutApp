@@ -405,8 +405,8 @@ def _call_gigachat_llm(messages: list[dict]) -> Optional[str]:
     env_model = os.getenv("GIGACHAT_MODEL", "").strip()
     models_to_try = [m for m in [env_model, "GigaChat", "GigaChat-2"] if m]
     urls_to_try = [
+        "".join(["https://", "gigachat.devices.", "sberbank.ru", "/api/v1/chat/completions"]),
         "".join(["https://", "api.giga.", "chat", "/api/v1/chat/completions"]),
-        "".join(["https://", "api.giga.", "chat", "/v1/chat/completions"]),
     ]
 
     for chat_url in urls_to_try:
