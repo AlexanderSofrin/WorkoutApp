@@ -158,6 +158,19 @@ const WV_PHRASE_DICT = {
     "Терминал веса ↗": { en: "Weight Terminal ↗", de: "Gewichts-Terminal ↗", es: "Terminal de Peso ↗" },
     "Ключевые движения": { en: "Key Lifts", de: "Schlüsselübungen", es: "Movimientos Clave" },
     "Общий тоннаж и база": { en: "Total Tonnage & Stats", de: "Gesamttonnage & Basis", es: "Tonelaje Total" },
+        "Накопленный объём за всё время": { en: "All-time accumulated volume", de: "Gesamtvolumen über alle Zeit", es: "Volumen acumulado total" },
+    "Тренировок": { en: "Workouts", de: "Einheiten", es: "Entrenos" },
+    "Тоннаж": { en: "Tonnage", de: "Tonnage", es: "Tonelaje" },
+    "Повторений": { en: "Reps", de: "Wdh.", es: "Repeticiones" },
+    "Тренировок в месяце:": { en: "Workouts this month:", de: "Einheiten im Monat:", es: "Entrenos este mes:" },
+    "ПН": { en: "MO", de: "MO", es: "LU" },
+    "ВТ": { en: "TU", de: "DI", es: "MA" },
+    "СР": { en: "WE", de: "MI", es: "MI" },
+    "ЧТ": { en: "TH", de: "DO", es: "JU" },
+    "ПТ": { en: "FR", de: "FR", es: "VI" },
+    "СБ": { en: "SA", de: "SA", es: "SÁ" },
+    "ВС": { en: "SU", de: "SO", es: "DO" },
+
     "ТРАЕКТОРИЯ ТЕЛА": { en: "BODY TRAJECTORY", de: "KÖRPERVERLAUF", es: "TRAYECTORIA CORPORAL" },
     "📈 Терминал веса ↗": { en: "📈 Weight Terminal ↗", de: "📈 Gewichts-Terminal ↗", es: "📈 Terminal de Peso ↗" },
     "ПРОГРЕСС СИЛЫ • ТОП-3 ИЗ БАЗЫ": { en: "STRENGTH PROGRESS • TOP-3", de: "KRAFTFORTSCHRITT • TOP-3", es: "PROGRESO DE FUERZA • TOP-3" },
@@ -227,6 +240,29 @@ function _translateDynamicPattern(rawText, code) {
         if (code === "de") return `Training am ${d}`;
         return `Entreno del ${d}`;
     });
+        res = res.replace(/^Расход:\s*(~?[\d.,]+)\s*ккал\s*\(ср\.\s*(~?[\d.,]+)\s*ккал\/трен\.\)$/i, (_, tot, avg) => {
+        if (code === "en") return `Burn: ${tot} kcal (avg. ${avg} kcal/sess.)`;
+        if (code === "de") return `Verbrauch: ${tot} kcal (Ø ${avg} kcal/Einh.)`;
+        return `Gasto: ${tot} kcal (prom. ${avg} kcal/ses.)`;
+    });
+    const monthsMap = {
+        "Январь": { en: "January", de: "Januar", es: "Enero" },
+        "Февраль": { en: "February", de: "Februar", es: "Febrero" },
+        "Март": { en: "March", de: "März", es: "Marzo" },
+        "Апрель": { en: "April", de: "April", es: "Abril" },
+        "Май": { en: "May", de: "Mai", es: "Mayo" },
+        "Июнь": { en: "June", de: "Juni", es: "Junio" },
+        "Июль": { en: "July", de: "Juli", es: "Julio" },
+        "Август": { en: "August", de: "August", es: "Agosto" },
+        "Сентябрь": { en: "September", de: "September", es: "Septiembre" },
+        "Октябрь": { en: "October", de: "Oktober", es: "Octubre" },
+        "Ноябрь": { en: "November", de: "November", es: "Noviembre" },
+        "Декабрь": { en: "December", de: "Dezember", es: "Diciembre" }
+    };
+    res = res.replace(/^(Январь|Февраль|Март|Апрель|Май|Июнь|Июль|Август|Сентябрь|Октябрь|Ноябрь|Декабрь)\s+(\d{4})$/, (_, m, y) => {
+        return `${monthsMap[m]?.[code] || m} ${y}`;
+    });
+
     res = res.replace(/^Тоннаж:\s*([\d.,]+)\s*кг$/i, (_, ton) => {
         if (code === "en") return `Tonnage: ${ton} kg`;
         if (code === "de") return `Tonnage: ${ton} kg`;
