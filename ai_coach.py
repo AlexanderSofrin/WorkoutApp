@@ -5,15 +5,15 @@ import re
 import ssl
 import uuid
 import time
-import random
+
 import urllib.request
 import urllib.parse
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from db_models import User, Workout, Exercise, DailyNutritionLog,ScheduledPlan
-from coach_parser import parse_workout_command, parse_weight_update, parse_batch_workout_log, parse_target_weight_update
+from coach_parser import  parse_weight_update,  parse_target_weight_update
 
 
 

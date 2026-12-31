@@ -1,8 +1,8 @@
 import os
 from datetime import datetime
-from sqlalchemy import func, cast, Date
+
 from database import SessionLocal, engine
-from db_models import Base, User, Workout, Exercise
+from db_models import Base, User, Workout
 from sqlalchemy import func, cast, Date, text
 from auth import hash_password
 # ==============================================================================================
