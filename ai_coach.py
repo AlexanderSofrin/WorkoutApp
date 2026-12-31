@@ -87,7 +87,7 @@ def _clean_markdown(text: str) -> str:
     return text.strip()
 
 
-def _extract_target_date(text: str) -> str | None:
+def _extract_target_date(text: str) -> Optional[str]:
     """Извлекает дату вида 'сегодня', 'завтра', 'послезавтра', '28 число', '24.11' и возвращает YYYY-MM-DD."""
     now = _now_msk()
     low = text.lower()
@@ -172,7 +172,7 @@ def _match_catalog_exercise(raw_name: str, db: Session) -> str:
 
 
 
-def _extract_and_store_plan(user_id: int, llm_text: str, db: Session, target_date: str | None = None) -> str:
+def _extract_and_store_plan(user_id: int, llm_text: str, db: Session, target_date: Optional[str] = None) -> str:
     """Извлекает тренировочный план из ответа LLM (JSON или список) и кладёт в буфер."""
     items = []
     m = re.search(r"\[PLAN_JSON\](.*?)\[/PLAN_JSON\]", llm_text, flags=re.DOTALL)
@@ -357,7 +357,8 @@ def _fast_parse_live_copilot(user_id: int, message: str, db: Session, first_name
             }
 
     return None
-def _get_gigachat_token() -> str | None:
+def _get_gigachat_token() -> Optional[str]:
+
     """Получает и кэширует OAuth-токен GigaChat на 29 минут."""
     auth_key = os.getenv("GIGACHAT_AUTH_KEY", "").strip()
     if not auth_key:
@@ -442,7 +443,7 @@ def _call_gigachat_llm(messages: list[dict]) -> Optional[str]:
 
 
 
-def _build_user_context(user: User, db: Session, target_date: str | None = None) -> str:
+def _build_user_context(user: User, db: Session, target_date: Optional[str] = None) -> str:
     """
     Собирает живое досье атлета из PostgreSQL (users + workouts + daily_nutrition_logs)
     + точный срез за запрошенную дату target_date из архива, если пользователь её назвал.
