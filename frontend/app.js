@@ -471,17 +471,23 @@ async function askAiCoach(customText = null) {
         appendAiChat("Ты", text);
 
     try {
+                let savedSchedPlans = {};
+        try {
+            savedSchedPlans = JSON.parse(localStorage.getItem("wv_scheduled_plans") || "{}");
+        } catch (e) {}
+
         const res = await fetch("/coach/ask", {
             method: "POST",
             headers: authHeaders(),
-                        body: JSON.stringify({
+            body: JSON.stringify({
                 message: text,
                 current_plan: workoutPlan,
-                scheduled_plans: _scheduledPlans,
+                scheduled_plans: savedSchedPlans,
                 language: localStorage.getItem("wv_lang") || "ru"
             })
-
         });
+
+
         if (!res.ok) { const errTxt = await res.text().catch(() => ""); appendAiChat("Система", `Ошибка (${res.status}): ${errTxt.slice(0, 120)}`, "#fb7185"); return; }
         const d = await res.json();
 
