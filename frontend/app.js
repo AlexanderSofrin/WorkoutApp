@@ -4412,4 +4412,19 @@ loadSupport = async function() {
         applyAppTranslations(localStorage.getItem("wv_lang") || "ru");
     }
 };
+const _origLoadAnalytics_i18n = loadAnalytics;
+loadAnalytics = async function() {
+    await _origLoadAnalytics_i18n();
+    if (typeof applyAppTranslations === "function") {
+        applyAppTranslations(localStorage.getItem("wv_lang") || "ru");
+    }
+};
+
+const _origRenderCalDayDetails_i18n = renderCalDayDetails;
+renderCalDayDetails = function(dateStr) {
+    _origRenderCalDayDetails_i18n(dateStr);
+    if (typeof applyAppTranslations === "function") {
+        applyAppTranslations(localStorage.getItem("wv_lang") || "ru");
+    }
+};
 

@@ -157,9 +157,25 @@ const WV_PHRASE_DICT = {
     "Путь к цели": { en: "Path to Goal", de: "Weg zum Ziel", es: "Camino al Objetivo" },
     "Терминал веса ↗": { en: "Weight Terminal ↗", de: "Gewichts-Terminal ↗", es: "Terminal de Peso ↗" },
     "Ключевые движения": { en: "Key Lifts", de: "Schlüsselübungen", es: "Movimientos Clave" },
-    "Общий тоннаж и база": { en: "Total Tonnage & Stats", de: "Gesamttonnage & Basis", es: "Tonelaje Total" }
-};
-
+    "Общий тоннаж и база": { en: "Total Tonnage & Stats", de: "Gesamttonnage & Basis", es: "Tonelaje Total" },
+    "ТРАЕКТОРИЯ ТЕЛА": { en: "BODY TRAJECTORY", de: "KÖRPERVERLAUF", es: "TRAYECTORIA CORPORAL" },
+    "📈 Терминал веса ↗": { en: "📈 Weight Terminal ↗", de: "📈 Gewichts-Terminal ↗", es: "📈 Terminal de Peso ↗" },
+    "ПРОГРЕСС СИЛЫ • ТОП-3 ИЗ БАЗЫ": { en: "STRENGTH PROGRESS • TOP-3", de: "KRAFTFORTSCHRITT • TOP-3", es: "PROGRESO DE FUERZA • TOP-3" },
+    "День отдыха": { en: "Rest Day", de: "Ruhetag", es: "Día de Descanso" },
+    "＋ Добавить": { en: "＋ Add", de: "＋ Hinzufügen", es: "＋ Añadir" },
+    "+ Добавить": { en: "+ Add", de: "+ Hinzufügen", es: "+ Añadir" },
+    "✏️ Редактировать": { en: "✏️ Edit", de: "✏️ Bearbeiten", es: "✏️ Editar" },
+    "В этот день силовых записей нет — организм восстанавливал мышцы, связки и ЦНС (протокол Zero-Shame).": {
+        en: "No strength records on this day — your body recovered muscles, tendons, and CNS (Zero-Shame protocol).",
+        de: "Keine Krafteinträge an diesem Tag — der Körper regenerierte Muskeln, Sehnen und ZNS (Zero-Shame-Protokoll).",
+        es: "Sin registros de fuerza este día — tu cuerpo recuperó músculos, tendones y SNC (protocolo Zero-Shame)."
+    },
+    "Нажми на любой день в календаре, чтобы посмотреть тренировку или статус отдыха.": {
+        en: "Tap any day in the calendar to view workout details or rest status.",
+        de: "Tippe auf einen beliebigen Tag im Kalender, um Details oder Ruhestatus zu sehen.",
+        es: "Toca cualquier día del calendario para ver el entrenamiento o estado de descanso."
+    },
+}
 function t(key) {
     const lang = localStorage.getItem("wv_lang") || "ru";
     return (WV_TRANSLATIONS[lang] && WV_TRANSLATIONS[lang][key]) || WV_TRANSLATIONS.ru[key] || key;
@@ -184,6 +200,39 @@ function _translateDynamicPattern(rawText, code) {
     res = res.replace(/^([~]?\d+)\s*ккал$/i, `$1 ${tMap.kcal}`);
     res = res.replace(/^([\d.,]+\s*[–-]\s*[\d.,]+)\s*кг$/i, `$1 ${tMap.kg}`);
     res = res.replace(/^(\d+)\s*мл$/i, `$1 ${tMap.ml}`);
+        // Шаблоны вкладки Аналитика и календаря
+    res = res.replace(/^([\d.,]+)\s*кг$/i, `$1 ${tMap.kg}`);
+    res = res.replace(/^Старт:\s*([\d.,]+)\s*кг\s*·\s*До цели:\s*([+-]?[\d.,]+)\s*кг$/i, (_, s, l) => {
+        if (code === "en") return `Start: ${s} kg · To goal: ${l} kg`;
+        if (code === "de") return `Start: ${s} kg · Bis Ziel: ${l} kg`;
+        return `Inicio: ${s} kg · Meta: ${l} kg`;
+    });
+    res = res.replace(/^Макс\.\s*вес:\s*([\d.,]+)\s*кг$/i, (_, w) => {
+        if (code === "en") return `Max weight: ${w} kg`;
+        if (code === "de") return `Max. Gewicht: ${w} kg`;
+        return `Peso máx.: ${w} kg`;
+    });
+    res = res.replace(/^Макс\.\s*объём:\s*(\d+)\s*повт\.$/i, (_, r) => {
+        if (code === "en") return `Max volume: ${r} reps`;
+        if (code === "de") return `Max. Volumen: ${r} Wdh.`;
+        return `Volumen máx.: ${r} reps`;
+    });
+    res = res.replace(/^(\d+)\s*тр\.$/i, (_, c) => {
+        if (code === "en") return `${c} sess.`;
+        if (code === "de") return `${c} Einh.`;
+        return `${c} ses.`;
+    });
+    res = res.replace(/^Тренировка за\s*(\d{2}\.\d{2}\.\d{4})$/i, (_, d) => {
+        if (code === "en") return `Workout on ${d}`;
+        if (code === "de") return `Training am ${d}`;
+        return `Entreno del ${d}`;
+    });
+    res = res.replace(/^Тоннаж:\s*([\d.,]+)\s*кг$/i, (_, ton) => {
+        if (code === "en") return `Tonnage: ${ton} kg`;
+        if (code === "de") return `Tonnage: ${ton} kg`;
+        return `Tonelaje: ${ton} kg`;
+    });
+
 
     // Перевод блюд меню и динамических советов
     const subDict = {
