@@ -3923,19 +3923,17 @@ async function checkAndOpenOnboarding() {
             localStorage.setItem("wv_goal_state", JSON.stringify(_wvGoalState));
         }
         localStorage.setItem("wv_profile_v49", JSON.stringify(_wvProfile));
-        localStorage.setItem("wv_shift_mode_v1", payload.work_schedule || "5/2");
+        if (prof.work_schedule && !localStorage.getItem("wv_shift_mode_v1")) {
+            localStorage.setItem("wv_shift_mode_v1", prof.work_schedule);
+        }
         if (!localStorage.getItem("wv_shift_anchor_2x2")) {
             localStorage.setItem("wv_shift_anchor_2x2", new Date().toLocaleDateString("sv-SE"));
         }
-
-        if (prof.work_schedule && !localStorage.getItem("wv_shift_mode_v1")) {
-        localStorage.setItem("wv_shift_mode_v1", prof.work_schedule);
-        }
-        if (prof.weight_kg && Math.abs(prevW - prof.weight_kg) > 2.0) {
-            localStorage.removeItem("wv_weight_logs_v1");
+        if (prof.weight_kg) {
             _recordWeightBar(prof.weight_kg);
         }
         _syncGoalCardsUI();
+        if (typeof loadNutrition === "function") loadNutrition();
 
         renderWeightTerminal();
 
