@@ -1414,6 +1414,7 @@ async function loadNutrition() {
     document.getElementById("scheduleCoachTip").textContent = d.schedule_adaptation.coach_tip;
 
     renderSampleMenu();
+    _syncGoalCardsUI();
 }
 
 
@@ -2930,6 +2931,16 @@ function _syncGoalCardsUI() {
     const rateEl = document.getElementById("heroWeeklyRateSub");
     const macEl = document.getElementById("macrosInfo");
     const gLbl = document.getElementById("goalLabel");
+
+    const corrEl = document.getElementById("heroCorridorRange");
+    const curWEl = document.getElementById("heroCurrentWeightInfo");
+    if (corrEl && curW > 0) {
+        corrEl.textContent = `${(curW - 0.5).toFixed(1)} – ${(curW + 0.5).toFixed(1)} кг`;
+    }
+    if (curWEl && curW > 0) {
+        curWEl.textContent = `Сейчас: ${curW.toFixed(1)} кг`;
+    }
+
     if (tEl) tEl.textContent = m.title;
     if (sEl) sEl.textContent = `Цель: ${targetW.toFixed(1)} кг`;
     if (bEl) bEl.textContent = `${m.tdee} ккал`;

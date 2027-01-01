@@ -1274,15 +1274,21 @@ db: Session = Depends(get_db)
                     created_at=custom_dt
                 )
                 db.add(w)
-        db.commit()
-        if result.get("updated_weight_kg") is not None:
-            w_upd = float(result["updated_weight_kg"])
-            if 30.0 <= w_upd <= 300.0:
-                current_user.weight_kg = w_upd
+            db.commit()
 
-    db.add(CoachMessage(user_id=current_user.id, role="user", content=req.message.strip()))
-    db.add(CoachMessage(user_id=current_user.id, role="assistant", content=result["reply"]))
-    db.commit()
+            if result.get("updated_weight_kg") is not None:
+                w_upd = float(result["updated_weight_kg"])
+                if 30.0 <= w_upd <= 300.0:
+                    current_user.weight_kg = w_upd
+
+            if result.get("updated_target_weight_kg") is not None:
+                tw_upd = float(result["updated_target_weight_kg"])
+                if 30.0 <= tw_upd <= 300.0:
+                    current_user.target_weight_kg = tw_upd
+
+            db.add(CoachMessage(user_id=current_user.id, role="user", content=req.message.strip()))
+            db.add(CoachMessage(user_id=current_user.id, role="assistant", content=result["reply"]))
+            db.commit()
 
     return {
         "athlete": current_user.full_name or current_user.username,
