@@ -2579,6 +2579,13 @@ function _calcMaintenanceTdee() {
     const act = parseFloat(_wvProfile.activity) || 1.55;
     const genderOffset = _wvProfile.gender === "female" ? -161 : 5;
     const bmr = 10 * w + 6.25 * h - 5 * age + genderOffset;
+
+    if (currentNutritionPlan && currentNutritionPlan.tdee_maintenance_kcal) {
+        const srvWeight = parseFloat(currentNutritionPlan.green_corridor?.current_weight_kg) || w;
+        if (Math.abs(srvWeight - w) < 0.2) {
+            return Math.round(currentNutritionPlan.tdee_maintenance_kcal);
+        }
+    }
     return Math.round(bmr * act);
 }
 
