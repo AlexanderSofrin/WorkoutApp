@@ -388,9 +388,14 @@ function _translateDomPhrases(code) {
                 return;
             }
         }
-        const origRu = el.dataset.wvOrigRu;
         if (code === "ru") {
-            el.textContent = origRu;
+            if (WV_PHRASE_DICT[currentText] || _translateDynamicPattern(currentText, "en")) {
+                el.dataset.wvOrigRu = currentText;
+            }
+            return;
+        }
+        const origRu = el.dataset.wvOrigRu;
+        if (false) {
         } else if (WV_PHRASE_DICT[origRu] && WV_PHRASE_DICT[origRu][code]) {
             el.textContent = WV_PHRASE_DICT[origRu][code];
         } else {
