@@ -144,6 +144,11 @@ const WV_PHRASE_DICT = {
 
     "ИИ-ТРЕНЕРСКАЯ": { en: "AI COACH ROOM", de: "KI-COACH RAUM", es: "SALA ENTRENADOR IA" },
     "ТАЙМЕР ОТДЫХА": { en: "REST TIMER", de: "PAUSENTIMER", es: "TEMPORIZADOR" },
+    "Секундом.": { en: "Stopwatch", de: "Stoppuhr", es: "Cronómetro" },
+    "▶ СТАРТ": { en: "▶ START", de: "▶ START", es: "▶ INICIAR" },
+    "⏸ СТОП": { en: "⏸ STOP", de: "⏸ STOPP", es: "⏸ PARAR" },
+    "↺ СБРОС": { en: "↺ RESET", de: "↺ RESET", es: "↺ REINICIAR" },
+
     "ПЛАН ТРЕНИРОВКИ": { en: "WORKOUT PLAN", de: "TRAININGSPLAN", es: "PLAN DE ENTRENO" },
     "БАЗА УПРАЖНЕНИЙ": { en: "EXERCISE VAULT", de: "ÜBUNGSDATENBANK", es: "BASE DE EJERCICIOS" },
     "ЗАПИСЬ ПОДХОДА": { en: "QUICK LOG", de: "SCHNELL-LOG", es: "REGISTRO RÁPIDO" },
