@@ -1533,12 +1533,13 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
     diff_w = round(tgt_w - cur_w, 1)
     lang_code = (language or "ru").lower()
 
-    if any(w in low_msg for w in ("привет", "как дела", "здравствуй", "доброе утро", "добрый день", "hi", "hello", "hola", "hallo")):
+    if any(w in low_msg for w in
+           ("привет", "как дела", "здравствуй", "доброе утро", "добрый день", "hi", "hello", "hola", "hallo")):
         if lang_code == "en":
             offline_reply = (
                 f"Hey {first_name}! I'm right here with you. Your current weight is **{cur_w} kg** "
                 f"(target **{tgt_w} kg**, {diff_w:+.1f} kg to go). "
-                f"Sber's cloud gateway is taking a short holiday break, so tell me what we're training or logging today!"
+                f"The cloud AI gateway is temporarily busy, so tell me what we're training or logging today!"
             )
         elif lang_code == "de":
             offline_reply = (
@@ -1552,13 +1553,13 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
             )
         else:
             offline_reply = (
-                f"На связи, {first_name}! С Новым годом! В базе всё чётко: текущий вес **{cur_w} кг**, "
+                f"На связи, {first_name}! В базе всё чётко: текущий вес **{cur_w} кг**, "
                 f"цель **{tgt_w} кг** (до цели **{diff_w:+.1f} кг**). "
-                f"Внешний шлюз Сбера в праздники отвечает с задержкой, но я рядом — можем записать подходы, обновить вес или сверить план!"
+                f"Внешний облачный шлюз сейчас отвечает с задержкой, но я рядом — можем записать подходы, обновить вес или сверить план!"
             )
     else:
         offline_reply = (
-            f"На связи, {first_name}! Внешний облачный шлюз GigaChat сейчас перегружен в праздники, "
+            f"На связи, {first_name}! Внешний облачный шлюз GigaChat сейчас временно перегружен, "
             f"но локальный режим работает без сбоев: текущий вес **{cur_w} кг** → цель **{tgt_w} кг**. "
             f"Можешь прямо сейчас продиктовать подходы, обновить вес («мой вес 68.4») или попросить показать план!"
         )
@@ -1569,6 +1570,7 @@ def generate_coach_reply(message: str, user: User, db: Session, detect_muscle_fn
         "reply": offline_reply, "mode": "chat", "workout_entry": None,
         "updated_weight_kg": None, "suggested_plan": None, "target_date": saved_date
     }
+
 
 
 
