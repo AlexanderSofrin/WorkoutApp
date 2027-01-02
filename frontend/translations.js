@@ -386,15 +386,33 @@ function _translateDomPhrases(code) {
             if (WV_PHRASE_DICT[currentText] || _translateDynamicPattern(currentText, "en")) {
                 el.dataset.wvOrigRu = currentText;
             } else {
-                return;
+                const ruKey = Object.keys(WV_PHRASE_DICT).find(k =>
+                    Object.values(WV_PHRASE_DICT[k]).some(v => v.toLowerCase() === currentText.toLowerCase())
+                );
+                if (ruKey) {
+                    el.dataset.wvOrigRu = ruKey;
+                } else {
+                    return;
+                }
             }
         }
         if (code === "ru") {
             if (WV_PHRASE_DICT[currentText] || _translateDynamicPattern(currentText, "en")) {
                 el.dataset.wvOrigRu = currentText;
+            } else if (el.dataset.wvOrigRu) {
+                el.textContent = el.dataset.wvOrigRu;
+            } else {
+                const ruKey = Object.keys(WV_PHRASE_DICT).find(k =>
+                    Object.values(WV_PHRASE_DICT[k]).some(v => v.toLowerCase() === currentText.toLowerCase())
+                );
+                if (ruKey) {
+                    el.dataset.wvOrigRu = ruKey;
+                    el.textContent = ruKey;
+                }
             }
             return;
         }
+
         const origRu = el.dataset.wvOrigRu;
         if (false) {
         } else if (WV_PHRASE_DICT[origRu] && WV_PHRASE_DICT[origRu][code]) {
