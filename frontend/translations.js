@@ -375,7 +375,8 @@ function _translateDynamicPattern(rawText, code) {
 }
 
 function _translateDomPhrases(code) {
-    const selectors = "label, h2, .stat-label, .stat-sub, .stat-val, button, span, div, p, option";
+    const selectors = "label, h2, strong, b, .stat-label, .stat-sub, .stat-val, button, span, div, p, option";
+
     document.querySelectorAll(selectors).forEach(el => {
         if (el.tagName === "H1" || el.children.length > 0) return;
         const currentText = (el.textContent || "").trim();
