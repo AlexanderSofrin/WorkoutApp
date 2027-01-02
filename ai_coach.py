@@ -460,16 +460,31 @@ def _build_user_context(user: User, db: Session, target_date: Optional[str] = No
     goal_code = getattr(user, "goal", "recomp") or "recomp"
     work_type = getattr(user, "work_type", "mixed") or "mixed"
 
-    act_map = {"sedentary": 1.375, "mixed": 1.55, "physical": 1.725, "sport": 1.95}
-    act_mult = act_map.get(work_type, 1.55)
+    act_map = {"sedentary": 1.35, "mixed": 1.45, "physical": 1.60, "sport": 1.75}
+    act_mult = act_map.get(work_type, 1.45)
     gender_offset = -161 if gender == "female" else 5
-    tdee = round((10 * cur_w + 6.25 * height_cm - 5 * age + gender_offset) * act_mult)
+    bmr = 10 * cur_w + 6.25 * height_cm - 5 * age + gender_offset
+
+    week_ago = now.replace(tzinfo=None) - timedelta(days=7)
+    week_workouts = (
+        db.query(Workout)
+        .filter(Workout.user_id == user.id, Workout.created_at >= week_ago)
+        .all()
+    )
+    if week_workouts:
+        total_sets_7d = sum(int(w.sets or 1) for w in week_workouts)
+        total_tonnage_7d = sum(int(w.sets or 1) * int(w.reps or 1) * float(w.weight or 0.0) for w in week_workouts)
+        daily_workout_kcal = (total_sets_7d * 18.0 + total_tonnage_7d * 0.04) / 7.0
+    else:
+        daily_workout_kcal = (int(getattr(user, "workouts_per_week", 3) or 3) * 320.0) / 7.0
+
+    tdee = round(bmr * act_mult + daily_workout_kcal)
 
     if goal_code == "cut":
         target_kcal = max(1350 if gender == "female" else 1600, round(tdee * 0.85))
         goal_text = "сушка и снижение жировой прослойки"
     elif goal_code == "bulk":
-        target_kcal = round(tdee * 1.12)
+        target_kcal = round(tdee * 1.08)
         goal_text = "качественный набор мышечной массы"
     else:
         target_kcal = tdee
